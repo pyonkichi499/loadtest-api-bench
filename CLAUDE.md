@@ -65,7 +65,12 @@ loadtest-api-bench/
 │   ├── test_api_users.py       # API endpoint tests
 │   ├── test_middleware.py      # Middleware unit tests
 │   ├── test_logging.py         # Logging unit tests
-│   └── test_seed.py            # Seed script unit tests
+│   ├── test_seed.py            # Seed script unit tests
+│   ├── test_api_contract.py    # schemathesis contract tests
+│   ├── test_openapi_spec.py    # api.yaml vs implementation OpenAPI diff
+│   ├── test_config.py          # Settings validation tests
+│   ├── test_lifespan.py        # Engine disposal tests
+│   └── test_smoke.py           # Real uvicorn smoke tests (marker: smoke)
 └── (Locust scenarios are in a separate repository)
 ```
 

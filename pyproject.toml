@@ -42,3 +42,6 @@ packages = ["src/loadtest_api"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
+markers = [
+    "smoke: uvicorn を実際に起動して全エンドポイントを確認するスモークテスト",
+]

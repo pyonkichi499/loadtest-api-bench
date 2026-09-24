@@ -65,7 +65,12 @@ loadtest-api-bench/
 │   ├── test_api_users.py       # API エンドポイントテスト
 │   ├── test_middleware.py      # ミドルウェア単体テスト
 │   ├── test_logging.py         # ログ単体テスト
-│   └── test_seed.py            # シードスクリプト単体テスト
+│   ├── test_seed.py            # シードスクリプト単体テスト
+│   ├── test_api_contract.py    # schemathesis 契約テスト
+│   ├── test_openapi_spec.py    # api.yaml と実装 OpenAPI の差分テスト
+│   ├── test_config.py          # 設定バリデーションのテスト
+│   ├── test_lifespan.py        # Engine 破棄のテスト
+│   └── test_smoke.py           # uvicorn 実起動のスモークテスト (marker: smoke)
 └── (Locust シナリオは別リポジトリで管理予定)
 ```
 

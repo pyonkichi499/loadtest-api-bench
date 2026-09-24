@@ -162,9 +162,18 @@ curl -sS http://127.0.0.1:8000/users/stats | jq
 ```bash
 curl -i "http://127.0.0.1:8000/users?limit=0"
 curl -i "http://127.0.0.1:8000/users/search"
+curl -i "http://127.0.0.1:8000/users/not-a-uuid"
 ```
 
 いずれもHTTPステータス`422`が返れば正常です。
+
+### 存在しないユーザー
+
+```bash
+curl -i "http://127.0.0.1:8000/users/00000000-0000-4000-8000-000000000000"
+```
+
+HTTPステータス`404`と`{"detail":"User not found"}`が返れば正常です。
 
 ## 6. Swagger UI
 
@@ -185,6 +194,10 @@ uv run pytest tests/ -v
 ```
 
 すべて`PASSED`となれば正常です。
+
+手順3〜5（シード投入・起動・全エンドポイント確認・SIGTERMでの停止）は
+`tests/test_smoke.py`で自動化されており、上記コマンドに含まれます。
+スモークテストを除いて実行する場合は`-m "not smoke"`を指定してください。
 
 ## 8. 終了・後片付け
 
