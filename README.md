@@ -74,11 +74,27 @@ rye run pytest tests/ -v
 
 ### ローカル起動
 
+ユーザーAPIを確認するには、SQLiteファイルにテストデータを作成してから起動します。
+
 ```bash
+rye run python scripts/seed.py \
+  --db-type sqlite \
+  --sqlite-path seed.db \
+  --count 1000 \
+  --seed 42
+
+APP_DB_TYPE=sqlite \
+APP_SQLITE_PATH=seed.db \
 rye run uvicorn loadtest_api.main:app --reload
 ```
 
 ブラウザで http://localhost:8000/docs にアクセスすると Swagger UI が表示されます。
+
+curlを使った全エンドポイントの確認方法、期待値、トラブルシューティングは
+[`docs/LOCAL_TESTING.md`](docs/LOCAL_TESTING.md)を参照してください。
+
+今後の実DB結合テスト、Cloud Run、負荷試験の実装順序は
+[`docs/ROADMAP.md`](docs/ROADMAP.md)にまとめています。
 
 ## 環境変数
 
