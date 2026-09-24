@@ -27,7 +27,8 @@ FastAPI で構築した負荷テスト用 API バックエンド。Locust を使
 ```
 loadtest-api-bench/
 ├── api.yaml                    # OpenAPI 仕様 (Single Source of Truth)
-├── pyproject.toml              # Rye プロジェクト設定
+├── pyproject.toml              # uv プロジェクト設定
+├── uv.lock                     # 依存関係ロックファイル (コミット対象)
 ├── Dockerfile
 ├── deploy.sh                   # Cloud Run デプロイスクリプト
 ├── .env.example                # 環境変数テンプレート
@@ -71,14 +72,14 @@ loadtest-api-bench/
 ## 開発コマンド
 
 ```bash
-rye run pytest tests/ -v        # テスト実行
-rye run python scripts/seed.py --db-type sqlite --sqlite-path seed.db --count 100000  # シードデータ生成
-uvicorn loadtest_api.main:app --reload  # ローカル開発サーバー起動
+uv run pytest tests/ -v        # テスト実行
+uv run python scripts/seed.py --db-type sqlite --sqlite-path seed.db --count 100000  # シードデータ生成
+uv run uvicorn loadtest_api.main:app --reload  # ローカル開発サーバー起動
 ```
 
 ## 実装順序
 
-1. Rye プロジェクト初期化 + api.yaml 作成
+1. プロジェクト初期化 + api.yaml 作成
 2. 手書き FastAPI 実装 (api.yaml を仕様参照、schemathesis で契約テスト)
 3. DI 基盤構築 (config, logging, repository protocol)
 4. TDD: SQLite Repository → API エンドポイント

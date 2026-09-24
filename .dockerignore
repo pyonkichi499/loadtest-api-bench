@@ -12,9 +12,6 @@ tests/
 # Python cache
 __pycache__/
 
-# Node.js (openapi-generator-cli)
-node_modules/
-
 # Generated code (not needed at runtime)
 output/
 
@@ -38,9 +35,6 @@ devlog/
 
 # Claude Code
 .claude/
-
-# Lock files
-*.lock
 
 # Scripts
 scripts/

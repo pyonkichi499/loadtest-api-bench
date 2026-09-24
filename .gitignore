@@ -5,9 +5,8 @@ __pycache__/
 dist/
 build/
 
-# Rye
+# uv
 .venv/
-*.lock
 
 # Environment
 .env
@@ -31,9 +30,6 @@ seed.db
 
 # Claude Code
 .claude/
-
-# Node.js (openapi-generator-cli)
-node_modules/
 
 # Generated (openapi-generator output, not used)
 output/

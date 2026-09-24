@@ -1,7 +1,7 @@
 """シードデータ生成スクリプト
 
 Usage:
-    rye run python scripts/seed.py --db-type sqlite --sqlite-path seed.db --count 100000
+    uv run python scripts/seed.py --db-type sqlite --sqlite-path seed.db --count 100000
 """
 import random
 import uuid

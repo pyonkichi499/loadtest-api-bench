@@ -265,7 +265,7 @@ t-wada 式 TDD (Red-Green-Refactor) に従う。
 ### テスト実行
 
 ```bash
-rye run pytest tests/ -v
+uv run pytest tests/ -v
 ```
 
 ### テスト用 fixture

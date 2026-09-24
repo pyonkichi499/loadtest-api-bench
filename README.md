@@ -20,8 +20,8 @@ Locust を使った負荷テスト用 FastAPI バックエンド。Cloud Run 上
 | テスト用 DB | **SQLite** (in-memory) | 単体テスト用。SQLAlchemy dialect で透過的に切替 |
 | 負荷テスト | **Locust** | Python ベース、シナリオをコードで定義 |
 | デプロイ先 | **Cloud Run** | コンテナ単位のオートスケール |
-| プロジェクト管理 | **Rye** | Python プロジェクト管理 |
-| コード生成 | **openapi-generator** | api.yaml → FastAPI コード生成 |
+| プロジェクト管理 | **uv** | Python プロジェクト・依存関係管理 |
+| API 契約テスト | **schemathesis** | api.yaml と実装の整合性を検証 |
 
 ## API エンドポイント
 
@@ -56,20 +56,20 @@ Locust を使った負荷テスト用 FastAPI バックエンド。Cloud Run 上
 ### 前提条件
 
 - Python 3.12+
-- [Rye](https://rye.astral.sh/)
+- [uv](https://docs.astral.sh/uv/)
 
 ### セットアップ
 
 ```bash
 git clone https://github.com/<your-org>/loadtest-api-bench.git
 cd loadtest-api-bench
-rye sync
+uv sync
 ```
 
 ### テスト実行
 
 ```bash
-rye run pytest tests/ -v
+uv run pytest tests/ -v
 ```
 
 ### ローカル起動
@@ -77,7 +77,7 @@ rye run pytest tests/ -v
 ユーザーAPIを確認するには、SQLiteファイルにテストデータを作成してから起動します。
 
 ```bash
-rye run python scripts/seed.py \
+uv run python scripts/seed.py \
   --db-type sqlite \
   --sqlite-path seed.db \
   --count 1000 \
@@ -85,7 +85,7 @@ rye run python scripts/seed.py \
 
 APP_DB_TYPE=sqlite \
 APP_SQLITE_PATH=seed.db \
-rye run uvicorn loadtest_api.main:app --reload
+uv run uvicorn loadtest_api.main:app --reload
 ```
 
 ブラウザで http://localhost:8000/docs にアクセスすると Swagger UI が表示されます。

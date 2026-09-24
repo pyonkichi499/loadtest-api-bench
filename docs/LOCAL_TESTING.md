@@ -20,13 +20,13 @@ BigQuery / Cloud SQL / Spannerを用意せず、SQLiteファイルを使ってAP
 ## 1. 前提条件
 
 - Python 3.12以上
-- Rye
+- uv
 - `curl`
 - `jq`
 
 ```bash
 python --version
-rye --version
+uv --version
 curl --version
 jq --version
 ```
@@ -36,7 +36,7 @@ jq --version
 リポジトリのルートディレクトリで実行します。
 
 ```bash
-rye sync
+uv sync
 ```
 
 ## 3. SQLiteテストデータの作成
@@ -45,7 +45,7 @@ rye sync
 このコマンドは既存の`seed.db`内の`users`テーブルを削除して再作成します。
 
 ```bash
-rye run python scripts/seed.py \
+uv run python scripts/seed.py \
   --db-type sqlite \
   --sqlite-path seed.db \
   --count 1000 \
@@ -68,7 +68,7 @@ rye run python scripts/seed.py \
 APP_DB_TYPE=sqlite \
 APP_SQLITE_PATH=seed.db \
 APP_LOG_FORMAT=text \
-rye run uvicorn loadtest_api.main:app --reload
+uv run uvicorn loadtest_api.main:app --reload
 ```
 
 次のような起動ログが表示され、プロセスが終了せず待機すれば起動成功です。
@@ -181,7 +181,7 @@ http://127.0.0.1:8000/docs
 API疎通確認とは別に、リポジトリの自動テストも実行します。
 
 ```bash
-rye run pytest tests/ -v
+uv run pytest tests/ -v
 ```
 
 すべて`PASSED`となれば正常です。
@@ -211,11 +211,12 @@ APIを停止し、手順3からやり直してください。
 APP_DB_TYPE=sqlite \
 APP_SQLITE_PATH=seed.db \
 APP_LOG_FORMAT=text \
-rye run uvicorn loadtest_api.main:app --reload --port 8001
+uv run uvicorn loadtest_api.main:app --reload --port 8001
 ```
 
 この場合、確認URLのポートも`8001`に変更してください。
 
-### `rye: command not found`
+### `uv: command not found`
 
-Ryeをインストールし、シェルを再起動してから`rye sync`を実行してください。
+[uv](https://docs.astral.sh/uv/getting-started/installation/)をインストールし、
+シェルを再起動してから`uv sync`を実行してください。

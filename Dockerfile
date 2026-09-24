@@ -1,27 +1,30 @@
 # ---- Build stage ----
 FROM python:3.13-slim AS builder
 
+COPY --from=ghcr.io/astral-sh/uv:0.11 /uv /bin/uv
+
+ENV UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy \
+    UV_PYTHON_DOWNLOADS=never
+
 WORKDIR /app
 
-# 依存関係ファイルを先にコピー（キャッシュ活用）
-COPY pyproject.toml README.md ./
+# 依存関係ファイルを先にコピーし、依存パッケージのみインストール（キャッシュ活用）
+COPY pyproject.toml uv.lock README.md ./
+RUN uv sync --locked --no-dev --extra all --no-install-project
 
-# ソースコードをコピー（hatchling がビルドに必要）
+# ソースコードをコピーしてプロジェクト本体をインストール
 COPY src/ src/
-
-# wheel をビルドして依存関係と共にインストール先を分離
-RUN pip install --no-cache-dir --prefix=/install ".[all]"
+RUN uv sync --locked --no-dev --extra all --no-editable
 
 # ---- Runtime stage ----
 FROM python:3.13-slim
 
 WORKDIR /app
 
-# ビルドステージからインストール済みパッケージをコピー
-COPY --from=builder /install /usr/local
-
-# ソースコードをコピー
-COPY src/ src/
+# ビルドステージから仮想環境をコピー
+COPY --from=builder /app/.venv /app/.venv
+ENV PATH="/app/.venv/bin:$PATH"
 
 # 非 root ユーザーを作成して切り替え
 RUN groupadd --system appuser && \

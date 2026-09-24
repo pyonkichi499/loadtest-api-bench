@@ -27,7 +27,8 @@ These decisions have been made and MUST be followed:
 ```
 loadtest-api-bench/
 ├── api.yaml                    # OpenAPI spec (Single Source of Truth)
-├── pyproject.toml              # Rye project config
+├── pyproject.toml              # uv project config
+├── uv.lock                     # Locked dependencies (committed)
 ├── Dockerfile
 ├── deploy.sh                   # Cloud Run deployment script
 ├── .env.example                # Environment variable template
@@ -71,14 +72,14 @@ loadtest-api-bench/
 ## Development Commands
 
 ```bash
-rye run pytest tests/ -v        # Run tests
-rye run python scripts/seed.py --db-type sqlite --sqlite-path seed.db --count 100000  # Seed data
-uvicorn loadtest_api.main:app --reload  # Local dev server
+uv run pytest tests/ -v        # Run tests
+uv run python scripts/seed.py --db-type sqlite --sqlite-path seed.db --count 100000  # Seed data
+uv run uvicorn loadtest_api.main:app --reload  # Local dev server
 ```
 
 ## Implementation Order
 
-1. Rye project init + api.yaml creation
+1. Project init + api.yaml creation
 2. Hand-written FastAPI implementation (api.yaml as spec reference, schemathesis for contract testing)
 3. DI foundation (config, logging, repository protocol)
 4. TDD: SQLite Repository → API endpoints
