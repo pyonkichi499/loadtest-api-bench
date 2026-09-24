@@ -49,6 +49,12 @@ def _create_accessor(
             raise ValueError(f"Unsupported db_type: {db_type}. Valid: sqlite, cloud_sql, spanner, bigquery")
 
 
+async def dispose_db_accessor(settings: Settings) -> None:
+    """アプリ終了時に DB アクセサの Engine を破棄し、キャッシュを空にする。"""
+    await get_db_accessor(settings).dispose()
+    _create_accessor.cache_clear()
+
+
 def get_db_accessor(settings: Settings = Depends(get_settings)) -> DBAccessor:
     return _create_accessor(
         settings.db_type,

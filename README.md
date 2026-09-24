@@ -99,6 +99,13 @@ curlを使った全エンドポイントの確認方法、期待値、トラブ�
 ## 環境変数
 
 すべての環境変数には `APP_` プレフィックスを付けて設定します（例: `APP_DB_TYPE=sqlite`）。
+リポジトリ直下に `.env` を置くと自動で読み込みます（`.env.example` を参照）。
+
+起動時に設定値を検証し、次の場合はエラーで起動を停止します。
+
+- `APP_DB_TYPE` に応じた接続情報が空（例: `cloud_sql` なのに `APP_CLOUD_SQL_DSN` が未設定）
+- `APP_LOG_FORMAT` が `text` / `json` 以外
+- コネクションプール設定が範囲外（`APP_POOL_SIZE` / `APP_POOL_TIMEOUT` は 1 以上、`APP_MAX_OVERFLOW` は 0 以上）
 
 | 変数名 | デフォルト値 | 説明 |
 |---|---|---|

@@ -9,7 +9,11 @@ from loadtest_api.repositories.base import DBAccessor
 
 class SyncDBAccessor(DBAccessor):
     def __init__(self, engine: Engine) -> None:
+        self._engine = engine
         self._session_factory = sessionmaker(engine, expire_on_commit=False)
+
+    async def dispose(self) -> None:
+        await asyncio.to_thread(self._engine.dispose)
 
     def _sync_scalar_one_or_none(self, stmt: Any) -> Any:
         with self._session_factory() as s:

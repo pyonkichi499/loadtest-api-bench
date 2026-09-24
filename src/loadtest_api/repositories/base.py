@@ -34,6 +34,10 @@ class DBAccessor(ABC):
         return StatsSchema(count=row[0], avg_age=float(row[1]) if row[1] is not None else None)
 
     @abstractmethod
+    async def dispose(self) -> None:
+        """コネクションプールを含む Engine のリソースを解放する。"""
+
+    @abstractmethod
     async def _scalar_one_or_none(self, stmt: Any) -> Any: ...
 
     @abstractmethod

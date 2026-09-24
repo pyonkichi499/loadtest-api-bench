@@ -7,7 +7,11 @@ from loadtest_api.repositories.base import DBAccessor
 
 class AsyncDBAccessor(DBAccessor):
     def __init__(self, async_engine: AsyncEngine) -> None:
+        self._engine = async_engine
         self.async_session = async_sessionmaker(async_engine, expire_on_commit=False)
+
+    async def dispose(self) -> None:
+        await self._engine.dispose()
 
     async def _scalar_one_or_none(self, stmt: Any) -> Any:
         async with self.async_session() as s:
