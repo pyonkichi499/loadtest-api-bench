@@ -40,6 +40,23 @@ async def test_存在しないIDで404が返る(
     assert response.json()["detail"] == "User not found"
 
 
+async def test_UUID形式でないuser_idで422が返る(
+    async_client: tuple[AsyncClient, list[str]],
+) -> None:
+    client, _ = async_client
+    response = await client.get("/users/not-a-uuid")
+    assert response.status_code == 422
+
+
+async def test_大文字のUUIDでも同じユーザーを取得できる(
+    async_client: tuple[AsyncClient, list[str]],
+) -> None:
+    client, ids = async_client
+    response = await client.get(f"/users/{ids[0].upper()}")
+    assert response.status_code == 200
+    assert response.json()["id"] == ids[0]
+
+
 # --- GET /users ---
 
 

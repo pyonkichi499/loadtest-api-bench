@@ -5,6 +5,7 @@
 """
 
 import logging
+import uuid
 
 import pytest
 from httpx import AsyncClient
@@ -77,7 +78,7 @@ async def test_404レスポンスでもX_Process_Timeが付与される(
 ) -> None:
     """エラーレスポンスでもミドルウェアが動作することを確認。"""
     client, _ = async_client
-    response = await client.get("/users/nonexistent-id")
+    response = await client.get(f"/users/{uuid.uuid4()}")
     assert response.status_code == 404
     assert "x-process-time" in response.headers
     process_time: float = float(response.headers["x-process-time"])

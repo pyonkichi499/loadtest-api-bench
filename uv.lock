@@ -934,6 +934,7 @@ dev = [
     { name = "httpx" },
     { name = "pytest" },
     { name = "pytest-asyncio" },
+    { name = "pyyaml" },
     { name = "schemathesis" },
 ]
 
@@ -959,6 +960,7 @@ dev = [
     { name = "httpx", specifier = ">=0.28" },
     { name = "pytest", specifier = ">=8.0" },
     { name = "pytest-asyncio", specifier = ">=0.25" },
+    { name = "pyyaml", specifier = ">=6.0.3" },
     { name = "schemathesis", specifier = ">=3.0" },
 ]
 

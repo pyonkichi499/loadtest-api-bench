@@ -22,10 +22,10 @@ Cloud Runデプロイスクリプトまで実装済みです。
   - 選択したDBに必要な接続情報が空なら起動を失敗させる
   - `log_format`を`text | json`に制限する
 - アプリケーション終了時にDB Engineを明示的に破棄する
-- `api.yaml`とFastAPI実装の差異を解消
-  - `user_id`をUUIDとして検証
-  - `operationId`を一致させる
-  - 404レスポンス定義を実装側OpenAPIにも反映する
+- ~~`api.yaml`とFastAPI実装の差異を解消~~ → 対応済み（`tests/test_openapi_spec.py`で継続検証）
+  - ~~`user_id`をUUIDとして検証~~（不正な形式は422。`api.yaml`にも422を追記）
+  - ~~`operationId`を一致させる~~（summary / tagsも一致）
+  - ~~404レスポンス定義を実装側OpenAPIにも反映する~~
 - Python環境と依存関係の再現性を整理
   - ~~Ryeを継続するか、メンテナンス中のツールへ移行するか決定~~ → uvへ移行済み
   - ~~ロックファイルをCIキャッシュキーだけでなく再現可能なインストールに利用する~~ → `uv.lock`をCI・Dockerで使用

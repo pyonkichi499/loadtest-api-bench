@@ -1,6 +1,6 @@
 import uuid
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import Integer, String
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -21,12 +21,20 @@ class User(Base):
 class UserSchema(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    id: str
+    id: str = Field(json_schema_extra={"format": "uuid"})
     name: str
     age: int
-    email: str
+    email: str = Field(json_schema_extra={"format": "email"})
 
 
 class StatsSchema(BaseModel):
     count: int
     avg_age: float | None
+
+
+class HealthResponse(BaseModel):
+    status: str
+
+
+class ErrorResponse(BaseModel):
+    detail: str
