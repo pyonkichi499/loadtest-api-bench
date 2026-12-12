@@ -22,8 +22,9 @@ require_env() {
 require_env GCP_PROJECT_ID
 PROJECT_ID="${GCP_PROJECT_ID}"
 REGION="${GCP_REGION:-asia-northeast1}"
+AR_REPOSITORY="${GCP_AR_REPOSITORY:-loadtest-api}"
 SERVICE_NAME_PREFIX="loadtest-api"
-IMAGE_NAME="gcr.io/${PROJECT_ID}/${SERVICE_NAME_PREFIX}"
+IMAGE_NAME="${REGION}-docker.pkg.dev/${PROJECT_ID}/${AR_REPOSITORY}/${SERVICE_NAME_PREFIX}"
 
 # ---------------------
 # 引数チェック
@@ -55,6 +56,7 @@ echo "Deploying ${SERVICE_NAME} to Cloud Run"
 echo "  Project:  ${PROJECT_ID}"
 echo "  Region:   ${REGION}"
 echo "  DB Type:  ${DB_TYPE}"
+echo "  Image:    ${IMAGE_NAME}:latest"
 echo "================================================"
 
 # ---------------------
@@ -79,11 +81,15 @@ EXTRA_FLAGS=()
 
 case "${DB_TYPE}" in
     cloud_sql)
-        # Cloud SQL 用の環境変数
-        # DSN 形式: postgresql+asyncpg://user:password@/dbname?host=/cloudsql/project:region:instance
-        require_env APP_CLOUD_SQL_DSN
+        # Cloud SQL 用の接続設定 (DSN は Secret Manager 経由で注入)
+        # シークレット値の形式: postgresql+asyncpg://user:password@/dbname?host=/cloudsql/project:region:instance
+        require_env CLOUD_SQL_DSN_SECRET
         require_env CLOUD_SQL_INSTANCE_CONNECTION
-        ENV_VARS="${ENV_VARS},APP_CLOUD_SQL_DSN=${APP_CLOUD_SQL_DSN}"
+        SECRET_SPEC="${CLOUD_SQL_DSN_SECRET}"
+        if [[ "${SECRET_SPEC}" != *:* ]]; then
+            SECRET_SPEC="${SECRET_SPEC}:latest"
+        fi
+        EXTRA_FLAGS+=(--set-secrets "APP_CLOUD_SQL_DSN=${SECRET_SPEC}")
         EXTRA_FLAGS+=(--add-cloudsql-instances "${CLOUD_SQL_INSTANCE_CONNECTION}")
         ;;
     spanner)
@@ -121,7 +127,7 @@ gcloud run deploy "${SERVICE_NAME}" \
     --concurrency 80 \
     --timeout 60 \
     --set-env-vars "${ENV_VARS}" \
-    "${EXTRA_FLAGS[@]}"
+    ${EXTRA_FLAGS[@]+"${EXTRA_FLAGS[@]}"}
 
 # ---------------------
 # デプロイ結果の表示
