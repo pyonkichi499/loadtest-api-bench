@@ -30,6 +30,3 @@ seed.db
 
 # Claude Code
 .claude/
-
-# Generated (openapi-generator output, not used)
-output/

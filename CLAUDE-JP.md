@@ -35,7 +35,6 @@ loadtest-api-bench/
 ├── .github/
 │   └── workflows/
 │       └── ci.yml              # CI パイプライン
-├── output/                     # .gitignore で除外 (openapi-generator 出力、参照用)
 ├── scripts/
 │   └── seed.py                 # シードデータ生成スクリプト
 ├── devlog/                     # 開発日誌
@@ -82,15 +81,10 @@ uv run python scripts/seed.py --db-type sqlite --sqlite-path seed.db --count 100
 uv run uvicorn loadtest_api.main:app --reload  # ローカル開発サーバー起動
 ```
 
-## 実装順序
+## 実装状況とロードマップ
 
-1. プロジェクト初期化 + api.yaml 作成
-2. 手書き FastAPI 実装 (api.yaml を仕様参照、schemathesis で契約テスト)
-3. DI 基盤構築 (config, logging, repository protocol)
-4. TDD: SQLite Repository → API エンドポイント
-5. Cloud SQL / Spanner / BigQuery Repository 追加
-6. Dockerfile + Cloud Run 設定
-7. Locustfile → **別リポジトリで管理予定**
+初期実装（プロジェクト初期化、`api.yaml`、FastAPI 本体、DI、各 DB Repository、Dockerfile、Cloud Run デプロイスクリプト、および Phase 1 ローカル実行の安定化）は完了済み。
+以降のフェーズ（Phase 2 以降: 実 DB 構築・シード投入、DB 別結合テスト、Cloud Run デプロイ再現性確保、別リポジトリでの Locust 負荷試験）は `docs/ROADMAP.md` を参照。
 
 ## テストメソッド命名規約
 

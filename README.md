@@ -61,7 +61,7 @@ Locust を使った負荷テスト用 FastAPI バックエンド。Cloud Run 上
 ### セットアップ
 
 ```bash
-git clone https://github.com/<your-org>/loadtest-api-bench.git
+git clone https://github.com/pyonkichi499/loadtest-api-bench.git
 cd loadtest-api-bench
 uv sync
 ```
@@ -130,6 +130,7 @@ src/loadtest_api/
 ├── config.py               # pydantic-settings による設定管理
 ├── dependencies.py         # DI プロバイダ
 ├── logging.py              # ログフォーマット切替
+├── middleware.py           # レスポンスタイム計測ミドルウェア
 ├── api/
 │   └── users.py            # ルートハンドラ
 ├── models/

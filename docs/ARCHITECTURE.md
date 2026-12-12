@@ -223,7 +223,6 @@ def get_db_accessor(settings: Settings = Depends(get_settings)) -> DBAccessor:
 
 - openapi-generator によるサーバーコード生成は使用しない
 - サーバー実装は全て `src/loadtest_api/` に手書きで行う
-- `output/` ディレクトリは `.gitignore` で除外 (openapi-generator 出力の参照用)
 - api.yaml との整合性は **schemathesis 契約テスト** で検証する
 - schemathesis が api.yaml の全エンドポイントに対して自動的にリクエストを生成し、レスポンスが仕様に準拠しているかを検証する
 

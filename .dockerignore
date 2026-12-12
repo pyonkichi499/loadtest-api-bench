@@ -12,9 +12,6 @@ tests/
 # Python cache
 __pycache__/
 
-# Generated code (not needed at runtime)
-output/
-
 # CI/CD
 .github/
 

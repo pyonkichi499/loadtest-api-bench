@@ -35,7 +35,6 @@ loadtest-api-bench/
 ├── .github/
 │   └── workflows/
 │       └── ci.yml              # CI pipeline
-├── output/                     # .gitignore excluded (openapi-generator output, for reference only)
 ├── scripts/
 │   └── seed.py                 # Seed data generator
 ├── devlog/                     # Development diary
@@ -82,15 +81,10 @@ uv run python scripts/seed.py --db-type sqlite --sqlite-path seed.db --count 100
 uv run uvicorn loadtest_api.main:app --reload  # Local dev server
 ```
 
-## Implementation Order
+## Implementation Status & Roadmap
 
-1. Project init + api.yaml creation
-2. Hand-written FastAPI implementation (api.yaml as spec reference, schemathesis for contract testing)
-3. DI foundation (config, logging, repository protocol)
-4. TDD: SQLite Repository → API endpoints
-5. Cloud SQL / Spanner / BigQuery Repositories
-6. Dockerfile + Cloud Run config
-7. Locustfile → **別リポジトリで管理予定**
+Initial implementation (project setup, `api.yaml`, FastAPI app, DI, repositories, Dockerfile, Cloud Run deploy script, and Phase 1 local stabilization) is complete.
+See `docs/ROADMAP.md` for the upcoming phases (Phase 2+: real DB setup & seeding, DB integration tests, Cloud Run reproducibility, and Locust load testing in a separate repository).
 
 ## Test Naming Convention
 
