@@ -26,11 +26,12 @@ build-backend = "hatchling.build"
 
 [dependency-groups]
 dev = [
+    "click>=8.1",
     "pytest>=8.0",
     "pytest-asyncio>=0.25",
     "httpx>=0.28",
     "faker>=33.0",
-    "schemathesis>=3.0",
+    "schemathesis>=4.0",
     "pyyaml>=6.0.3",
 ]
 
@@ -42,6 +43,7 @@ packages = ["src/loadtest_api"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 markers = [
     "smoke: uvicorn を実際に起動して全エンドポイントを確認するスモークテスト",
 ]
