@@ -1,0 +1,26 @@
+[
+  {
+    "name": "id",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "UUID v4（小文字・ハイフン区切り、36文字）"
+  },
+  {
+    "name": "name",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "ユーザーのフルネーム（フルスキャン検索ベンチマーク用にインデックスなし）"
+  },
+  {
+    "name": "age",
+    "type": "INTEGER",
+    "mode": "REQUIRED",
+    "description": "ユーザーの年齢（18〜80）"
+  },
+  {
+    "name": "email",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "ユーザーのメールアドレス"
+  }
+]

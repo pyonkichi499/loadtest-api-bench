@@ -1,10 +1,22 @@
 """シードデータ生成スクリプト
 
 Usage:
-    uv run python scripts/seed.py --db-type sqlite --sqlite-path seed.db --count 100000
+    # SQLite
+    uv run python scripts/seed.py --db-type sqlite --sqlite-path seed.db --count 100000 --seed 42
+
+    # BigQuery (事前に schemas/bigquery/users.json 等でテーブルを作成しておくこと)
+    uv run --extra bigquery python scripts/seed.py \
+        --db-type bigquery \
+        --bigquery-project <PROJECT_ID> \
+        --bigquery-dataset <DATASET> \
+        --count 100000 \
+        --seed 42
 """
+import io
+import json
 import random
 import uuid
+from typing import Any
 
 import click
 from faker import Faker
@@ -12,6 +24,13 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session
 
 from loadtest_api.models.user import Base
+
+
+def _import_bigquery() -> Any:
+    """google-cloud-bigquery を遅延インポートする。"""
+    from google.cloud import bigquery
+
+    return bigquery
 
 
 def _generate_uuid4(rng: random.Random) -> str:
@@ -94,19 +113,124 @@ def _seed_sqlite(sqlite_path: str, count: int, batch_size: int, seed: int | None
     click.echo(f"完了: {count} 件のユーザーデータを投入しました。")
 
 
+def _seed_bigquery(
+    project: str | None,
+    dataset: str | None,
+    table: str,
+    count: int,
+    seed: int | None,
+    write_disposition: str,
+) -> None:
+    """BigQuery の既存テーブルに Load Job (NDJSON) でシードデータを投入する。"""
+    if not project:
+        raise click.ClickException(
+            "--bigquery-project (または環境変数 APP_BIGQUERY_PROJECT) を指定してください。"
+        )
+    if not dataset:
+        raise click.ClickException(
+            "--bigquery-dataset (または環境変数 APP_BIGQUERY_DATASET) を指定してください。"
+        )
+    if not table or any("`" in part for part in (project, dataset, table)):
+        raise click.ClickException("BigQuery の project / dataset / table の指定が不正です。")
+
+    try:
+        bigquery = _import_bigquery()
+    except ImportError as exc:
+        raise click.ClickException(
+            "google-cloud-bigquery がインストールされていません。"
+            "'uv run --extra bigquery python scripts/seed.py ...' で実行してください。"
+        ) from exc
+
+    table_id = f"{project}.{dataset}.{table}"
+    client = bigquery.Client(project=project)
+
+    if count == 0:
+        if write_disposition == "truncate":
+            click.echo(f"テーブルを空にしています: {table_id}")
+            client.query(f"TRUNCATE TABLE `{table_id}`").result()
+        click.echo("完了: 0 件（投入スキップ）。")
+        return
+
+    click.echo(f"ユーザーデータを生成中... (count={count})")
+    users = generate_users(count=count, seed=seed)
+
+    ndjson_bytes = ("\n".join(json.dumps(u, ensure_ascii=False) for u in users) + "\n").encode("utf-8")
+    stream = io.BytesIO(ndjson_bytes)
+
+    bq_write_disposition = (
+        bigquery.WriteDisposition.WRITE_TRUNCATE
+        if write_disposition == "truncate"
+        else bigquery.WriteDisposition.WRITE_APPEND
+    )
+    job_config = bigquery.LoadJobConfig(
+        source_format=bigquery.SourceFormat.NEWLINE_DELIMITED_JSON,
+        create_disposition=bigquery.CreateDisposition.CREATE_NEVER,
+        write_disposition=bq_write_disposition,
+    )
+
+    click.echo(f"BigQuery へロード中... ({table_id}, mode={write_disposition})")
+    load_job = client.load_table_from_file(stream, table_id, job_config=job_config)
+    load_job.result()
+
+    dest_table = client.get_table(table_id)
+    click.echo(
+        f"完了: {count} 件のユーザーデータを投入しました（現在のテーブル行数: {dest_table.num_rows} 件）。"
+    )
+
+
 @click.command()
-@click.option("--db-type", type=click.Choice(["sqlite"]), required=True, help="対象 DB タイプ")
+@click.option("--db-type", type=click.Choice(["sqlite", "bigquery"]), required=True, help="対象 DB タイプ")
 @click.option("--sqlite-path", type=str, default="seed.db", help="SQLite ファイルパス")
+@click.option(
+    "--bigquery-project",
+    type=str,
+    default=None,
+    envvar="APP_BIGQUERY_PROJECT",
+    help="BigQuery の GCP プロジェクト ID",
+)
+@click.option(
+    "--bigquery-dataset",
+    type=str,
+    default=None,
+    envvar="APP_BIGQUERY_DATASET",
+    help="BigQuery のデータセット名",
+)
+@click.option("--bigquery-table", type=str, default="users", help="BigQuery のテーブル名")
+@click.option(
+    "--write-disposition",
+    type=click.Choice(["truncate", "append"]),
+    default="truncate",
+    help="BigQuery への書き込みモード (truncate: 上書き / append: 追記)",
+)
 @click.option("--count", type=click.IntRange(min=0), default=100_000, help="生成するレコード数")
-@click.option("--batch-size", type=click.IntRange(min=1), default=1000, help="バッチ挿入サイズ")
+@click.option("--batch-size", type=click.IntRange(min=1), default=1000, help="バッチ挿入サイズ (SQLite 用)")
 @click.option("--seed", type=int, default=None, help="Faker シード値（再現性のため）")
-def cli(db_type: str, sqlite_path: str, count: int, batch_size: int, seed: int | None) -> None:
+def cli(
+    db_type: str,
+    sqlite_path: str,
+    bigquery_project: str | None,
+    bigquery_dataset: str | None,
+    bigquery_table: str,
+    write_disposition: str,
+    count: int,
+    batch_size: int,
+    seed: int | None,
+) -> None:
     """シードデータを生成して DB に投入するスクリプト。"""
     click.echo(f"DB Type: {db_type}")
     click.echo(f"Count: {count}")
 
     if db_type == "sqlite":
         _seed_sqlite(sqlite_path, count, batch_size, seed)
+    elif db_type == "bigquery":
+        _seed_bigquery(
+            project=bigquery_project,
+            dataset=bigquery_dataset,
+            table=bigquery_table,
+            count=count,
+            seed=seed,
+            write_disposition=write_disposition,
+        )
     else:
         raise click.ClickException(f"未対応の DB タイプ: {db_type}")
 

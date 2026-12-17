@@ -1,8 +1,12 @@
 """シードデータ生成スクリプトのテスト"""
+import json
 import os
 import tempfile
 import uuid
+from types import SimpleNamespace
+from unittest.mock import MagicMock
 
+import pytest
 from click.testing import CliRunner
 from sqlalchemy import create_engine, text
 
@@ -214,3 +218,172 @@ class TestCLISqlite:
             engine.dispose()
         finally:
             os.unlink(db_path)
+
+
+class TestCLIBigQuery:
+    """CLI の BigQuery モードのテスト"""
+
+    @staticmethod
+    def _build_fake_bigquery(
+        num_rows: int = 10,
+    ) -> tuple[SimpleNamespace, MagicMock, MagicMock, dict[str, object]]:
+        captured: dict[str, object] = {}
+
+        class _FakeLoadJobConfig:
+            def __init__(self, **kwargs: object) -> None:
+                self.kwargs = kwargs
+
+        mock_client = MagicMock()
+        mock_load_job = MagicMock()
+        mock_query_job = MagicMock()
+
+        def _load_table_from_file(
+            file_obj: object,
+            destination: str,
+            job_config: _FakeLoadJobConfig,
+        ) -> MagicMock:
+            captured["ndjson"] = file_obj.read().decode("utf-8")  # type: ignore[attr-defined]
+            captured["destination"] = destination
+            captured["job_config"] = job_config.kwargs
+            return mock_load_job
+
+        mock_client.load_table_from_file.side_effect = _load_table_from_file
+        mock_client.query.return_value = mock_query_job
+        mock_client.get_table.return_value = SimpleNamespace(num_rows=num_rows)
+
+        fake_bq = SimpleNamespace(
+            Client=MagicMock(return_value=mock_client),
+            LoadJobConfig=_FakeLoadJobConfig,
+            SourceFormat=SimpleNamespace(NEWLINE_DELIMITED_JSON="NEWLINE_DELIMITED_JSON"),
+            CreateDisposition=SimpleNamespace(CREATE_NEVER="CREATE_NEVER"),
+            WriteDisposition=SimpleNamespace(
+                WRITE_TRUNCATE="WRITE_TRUNCATE",
+                WRITE_APPEND="WRITE_APPEND",
+            ),
+        )
+        return fake_bq, mock_client, mock_load_job, captured
+
+    def test_BigQueryに既存テーブル前提のLoadJobでシードデータを投入できる(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        fake_bq, mock_client, mock_load_job, captured = self._build_fake_bigquery(num_rows=5)
+        monkeypatch.setattr("scripts.seed._import_bigquery", lambda: fake_bq)
+
+        runner = CliRunner()
+        result = runner.invoke(cli, [
+            "--db-type", "bigquery",
+            "--bigquery-project", "my-project",
+            "--bigquery-dataset", "loadtest",
+            "--count", "5",
+            "--seed", "42",
+        ])
+
+        assert result.exit_code == 0, f"CLI failed: {result.output}"
+        fake_bq.Client.assert_called_once_with(project="my-project")
+        assert captured["destination"] == "my-project.loadtest.users"
+        assert captured["job_config"] == {
+            "source_format": "NEWLINE_DELIMITED_JSON",
+            "create_disposition": "CREATE_NEVER",
+            "write_disposition": "WRITE_TRUNCATE",
+        }
+        mock_load_job.result.assert_called_once()
+        mock_client.get_table.assert_called_once_with("my-project.loadtest.users")
+        lines = [line for line in str(captured["ndjson"]).splitlines() if line]
+        assert len(lines) == 5
+        loaded_rows = [json.loads(line) for line in lines]
+        assert loaded_rows == generate_users(count=5, seed=42)
+
+    def test_BigQueryでwrite_dispositionにappendを指定できる(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        fake_bq, _, mock_load_job, captured = self._build_fake_bigquery(num_rows=10)
+        monkeypatch.setattr("scripts.seed._import_bigquery", lambda: fake_bq)
+
+        runner = CliRunner()
+        result = runner.invoke(cli, [
+            "--db-type", "bigquery",
+            "--bigquery-project", "my-project",
+            "--bigquery-dataset", "loadtest",
+            "--bigquery-table", "custom_users",
+            "--write-disposition", "append",
+            "--count", "3",
+            "--seed", "42",
+        ])
+
+        assert result.exit_code == 0, f"CLI failed: {result.output}"
+        mock_load_job.result.assert_called_once()
+        assert captured["destination"] == "my-project.loadtest.custom_users"
+        assert captured["job_config"] == {
+            "source_format": "NEWLINE_DELIMITED_JSON",
+            "create_disposition": "CREATE_NEVER",
+            "write_disposition": "WRITE_APPEND",
+        }
+
+    def test_BigQueryでcount0かつtruncate時はTRUNCATE_TABLEを実行する(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        fake_bq, mock_client, _, _ = self._build_fake_bigquery(num_rows=0)
+        monkeypatch.setattr("scripts.seed._import_bigquery", lambda: fake_bq)
+
+        runner = CliRunner()
+        result = runner.invoke(cli, [
+            "--db-type", "bigquery",
+            "--bigquery-project", "my-project",
+            "--bigquery-dataset", "loadtest",
+            "--count", "0",
+        ])
+
+        assert result.exit_code == 0, f"CLI failed: {result.output}"
+        mock_client.query.assert_called_once_with("TRUNCATE TABLE `my-project.loadtest.users`")
+        mock_client.query.return_value.result.assert_called_once()
+        mock_client.load_table_from_file.assert_not_called()
+
+    def test_BigQueryでproject未指定はエラーになる(self) -> None:
+        runner = CliRunner()
+        result = runner.invoke(
+            cli,
+            [
+                "--db-type", "bigquery",
+                "--bigquery-dataset", "loadtest",
+                "--count", "5",
+            ],
+            env={"APP_BIGQUERY_PROJECT": "", "APP_BIGQUERY_DATASET": ""},
+        )
+        assert result.exit_code != 0
+        assert "bigquery-project" in result.output
+
+    def test_BigQueryでdataset未指定はエラーになる(self) -> None:
+        runner = CliRunner()
+        result = runner.invoke(
+            cli,
+            [
+                "--db-type", "bigquery",
+                "--bigquery-project", "my-project",
+                "--count", "5",
+            ],
+            env={"APP_BIGQUERY_PROJECT": "", "APP_BIGQUERY_DATASET": ""},
+        )
+        assert result.exit_code != 0
+        assert "bigquery-dataset" in result.output
+
+    def test_BigQueryドライバ未導入時は案内メッセージ付きでエラーになる(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        def _raise_import_error() -> object:
+            raise ImportError("No module named 'google'")
+
+        monkeypatch.setattr("scripts.seed._import_bigquery", _raise_import_error)
+
+        runner = CliRunner()
+        result = runner.invoke(cli, [
+            "--db-type", "bigquery",
+            "--bigquery-project", "my-project",
+            "--bigquery-dataset", "loadtest",
+            "--count", "5",
+        ])
+        assert result.exit_code != 0
+        assert "--extra bigquery" in result.output
