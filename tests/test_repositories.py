@@ -145,3 +145,72 @@ async def test_データ1件の統計情報でavg_ageがその値自体になる
     assert stats.count == 1
     assert stats.avg_age is not None
     assert abs(stats.avg_age - 42.0) < 0.01
+
+
+# --- BigQueryAccessor ---
+
+
+async def test_BigQueryのsearch_usersはESCAPE句を使わずLOWERとLIKEで検索する() -> None:
+    from typing import Any
+
+    from sqlalchemy.engine import default
+
+    from loadtest_api.models.user import User
+    from loadtest_api.repositories.bigquery import BigQueryAccessor
+
+    captured_stmts: list[Any] = []
+
+    class _StubBigQueryAccessor(BigQueryAccessor):
+        def __init__(self) -> None:
+            pass
+
+        async def _scalars_all(self, stmt: Any) -> list[Any]:
+            captured_stmts.append(stmt)
+            return [
+                User(
+                    id="550e8400-e29b-41d4-a716-446655440000",
+                    name="Alice Smith",
+                    age=30,
+                    email="alice@example.com",
+                )
+            ]
+
+    accessor = _StubBigQueryAccessor()
+    users = await accessor.search_users("Alice")
+
+    assert len(users) == 1
+    assert users[0].name == "Alice Smith"
+    assert len(captured_stmts) == 1
+
+    compiled = captured_stmts[0].compile(dialect=default.DefaultDialect())
+    sql = str(compiled)
+    assert "lower(users.name) LIKE" in sql
+    assert "ESCAPE" not in sql
+    assert "ILIKE" not in sql.upper()
+    assert "%alice%" in compiled.params.values()
+
+
+async def test_BigQueryのsearch_usersはワイルドカード文字をバックスラッシュでエスケープする() -> None:
+    from typing import Any
+
+    from sqlalchemy.engine import default
+
+    from loadtest_api.repositories.bigquery import BigQueryAccessor
+
+    captured_stmts: list[Any] = []
+
+    class _StubBigQueryAccessor(BigQueryAccessor):
+        def __init__(self) -> None:
+            pass
+
+        async def _scalars_all(self, stmt: Any) -> list[Any]:
+            captured_stmts.append(stmt)
+            return []
+
+    accessor = _StubBigQueryAccessor()
+    users = await accessor.search_users("100%_\\Test")
+
+    assert users == []
+    compiled = captured_stmts[0].compile(dialect=default.DefaultDialect())
+    assert "ESCAPE" not in str(compiled)
+    assert "%100\\%\\_\\\\test%" in compiled.params.values()
