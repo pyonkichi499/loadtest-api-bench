@@ -12,6 +12,9 @@ build/
 .env
 .env.*
 !.env.example
+.envrc
+.envrc.*
+!.envrc.example
 
 # IDE
 .vscode/
@@ -30,3 +33,7 @@ seed.db
 
 # Claude Code
 .claude/
+
+# Temporary
+tmp/
+.tmp/

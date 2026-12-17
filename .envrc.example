@@ -1,0 +1,33 @@
+# ==============================================================================
+# direnv 設定テンプレート (GCP ディレクトリ別環境切替)
+# ==============================================================================
+# セットアップ手順:
+#   1. gcloud の名前付き構成を作成:
+#        gcloud config configurations create loadtest-api-bench
+#        gcloud config set account <your-email@example.com>
+#        gcloud config set project <your-gcp-project-id>
+#        gcloud config set compute/region asia-northeast1
+#        gcloud config set run/region asia-northeast1
+#        gcloud config configurations activate default
+#   2. このファイルをコピーして .envrc を作成:
+#        cp .envrc.example .envrc
+#   3. .envrc 内の設定値を確認・編集し、有効化:
+#        direnv allow
+# ==============================================================================
+
+# 1. gcloud CLI の構成を自動切替 (アカウント・プロジェクト・リージョン)
+export CLOUDSDK_ACTIVE_CONFIG_NAME="loadtest-api-bench"
+
+# 複数 Google アカウントで ADC も完全に分離したい場合は、上の代わりに
+# CLOUDSDK_CONFIG を専用ディレクトリに分離して使う:
+# export CLOUDSDK_CONFIG="${HOME}/.config/gcloud-loadtest-api-bench"
+
+# 2. .env があれば自動で環境変数に読み込む (deploy.sh / APP_* 用)
+dotenv_if_exists
+
+# 3. Python SDK (ADC) 向けのデフォルトプロジェクト
+#    .env の GCP_PROJECT_ID が設定されていればそれを優先し、未設定時はここを参照
+export GOOGLE_CLOUD_PROJECT="${GCP_PROJECT_ID:-your-gcp-project-id}"
+
+# ADC のクォータ/課金プロジェクトも明示的に揃えたい場合はコメント解除
+# export GOOGLE_CLOUD_QUOTA_PROJECT="${GOOGLE_CLOUD_PROJECT}"
