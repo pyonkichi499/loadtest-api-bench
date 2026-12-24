@@ -24,7 +24,7 @@ BigQuery に 10 万件のシードデータを投入した状態から、Cloud R
   ↓
 [Step 1] デプロイ前チェック（テスト / .env / GCP API・IAM）
   ↓
-[Step 2] Cloud Run デプロイ（./deploy.sh bigquery）& 5 エンドポイント疎通確認
+[Step 2] Cloud Run デプロイ（./deploy.sh bigquery）& 4 エンドポイント疎通確認
   ↓
 [Step 3] 負荷試験ツール準備（Locust + k6）
   ↓
@@ -100,7 +100,7 @@ APP_BIGQUERY_DATASET=<作成したデータセット名>
 | Timeout | `60s` |
 | ログ形式 | `APP_LOG_FORMAT=json` |
 
-### 3.2 全 5 エンドポイントの疎通確認
+### 3.2 全 4 エンドポイントの疎通確認
 
 デプロイ完了時に表示される `Service URL` を `BASE_URL` にセットして確認します。
 
@@ -117,10 +117,7 @@ echo "USER_ID=${USER_ID}"
 # 3. PK 指定 1 件取得
 curl -i "${BASE_URL}/users/${USER_ID}"
 
-# 4. 部分一致検索（BigQuery の LOWER + LIKE が動作するか確認）
-curl -s "${BASE_URL}/users/search?name=Alice" | jq 'length'
-
-# 5. 集計（count: 100000 になることを確認）
+# 4. 集計（count: 100000 になることを確認）
 curl -i "${BASE_URL}/users/stats"
 ```
 
@@ -168,10 +165,9 @@ API の特性ごとに差が見えるよう、以下の比率を基本シナリ�
 | エンドポイント | 比率 | 狙い・パラメータ工夫 |
 |---|---:|---|
 | `GET /health` | 10% | Cloud Run 単体のベースライン比較用 |
-| `GET /users/{id}` | 40% | 起動時に `/users?limit=1000` で UUID プールを取得しランダム参照 |
-| `GET /users?limit=100` | 20% | 一覧取得・レスポンスサイズの影響 |
-| `GET /users/search?name={q}` | 20% | フルスキャン検索。名前候補リストからランダム選択 |
-| `GET /users/stats` | 10% | 集計クエリ（`COUNT`, `AVG`）の負荷 |
+| `GET /users/{id}` | 50% | 起動時に `/users?limit=1000` で UUID プールを取得しランダム参照 |
+| `GET /users?limit=100` | 25% | 一覧取得・レスポンスサイズの影響 |
+| `GET /users/stats` | 15% | 集計クエリ（`COUNT`, `AVG`）による全件スキャン負荷 |
 
 ### 5.2 段階的負荷プラン（BigQuery 向け）
 
@@ -190,7 +186,7 @@ API の特性ごとに差が見えるよう、以下の比率を基本シナリ�
 
 ### 6.1 BigQuery クエリキャッシュの影響
 - BigQuery はデフォルトで**同一 SQL の結果を 24 時間キャッシュ**します。
-- `GET /users/stats` や固定パラメータの `/users?limit=100` / `/users/search?name=Alice` を連打するとキャッシュヒットして実スキャンより大幅に速く（0 バイトスキャンで）返ります。
+- `GET /users/stats` や固定パラメータの `/users?limit=100` を連打するとキャッシュヒットして実スキャンより大幅に速く（0 バイトスキャンで）返ります。
 - **方針**:
   - まずはデフォルト（キャッシュあり）で現実的な挙動を確認する。
   - キャッシュなしの純粋なフルスキャン性能を測りたい場合は、`BigQueryAccessor` に `use_query_cache=False` を切り替えられる環境変数（例: `APP_BIGQUERY_USE_QUERY_CACHE`）を追加する案を検討する。

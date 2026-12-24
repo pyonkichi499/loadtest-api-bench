@@ -33,6 +33,12 @@ SPEC_OPERATIONS = _spec_operations()
 OPERATION_IDS = [f"{method.upper()} {path}" for path, method, _ in SPEC_OPERATIONS]
 
 
+def test_公開パス一覧がapi_yamlと一致する() -> None:
+    spec_paths = {path for path, _, _ in SPEC_OPERATIONS}
+    impl_paths = set(app.openapi()["paths"])
+    assert impl_paths == spec_paths
+
+
 @pytest.mark.parametrize(("path", "method", "spec_op"), SPEC_OPERATIONS, ids=OPERATION_IDS)
 def test_operationIdとsummaryとtagsがapi_yamlと一致する(
     path: str, method: str, spec_op: dict[str, Any]

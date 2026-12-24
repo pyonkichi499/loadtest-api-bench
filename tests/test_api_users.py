@@ -126,36 +126,6 @@ async def test_limit1000で200が返る(
     assert response.status_code == 200
 
 
-# --- GET /users/search ---
-
-
-async def test_GET_users_searchで検索できる(
-    async_client: tuple[AsyncClient, list[str]],
-) -> None:
-    client, _ = async_client
-    response = await client.get("/users/search?name=Alice")
-    assert response.status_code == 200
-    data = response.json()
-    assert len(data) == 2
-
-
-async def test_searchでnameパラメータ未指定は422が返る(
-    async_client: tuple[AsyncClient, list[str]],
-) -> None:
-    client, _ = async_client
-    response = await client.get("/users/search")
-    assert response.status_code == 422
-
-
-async def test_searchで該当なしは空配列を返す(
-    async_client: tuple[AsyncClient, list[str]],
-) -> None:
-    client, _ = async_client
-    response = await client.get("/users/search?name=Zzzzz")
-    assert response.status_code == 200
-    assert response.json() == []
-
-
 # --- GET /users/stats ---
 
 

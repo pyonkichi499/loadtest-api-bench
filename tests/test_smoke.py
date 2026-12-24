@@ -109,14 +109,6 @@ def test_一覧で得たUUIDでユーザーを1件取得できる(server: tuple[
     assert response.json()["id"] == user_id
 
 
-def test_実在する名前の一部で検索できる(server: tuple[str, subprocess.Popen[str]]) -> None:
-    base_url, _ = server
-    name = httpx.get(f"{base_url}/users", params={"limit": 1}).json()[0]["name"]
-    response = httpx.get(f"{base_url}/users/search", params={"name": name.split(" ")[0]})
-    assert response.status_code == 200
-    assert len(response.json()) >= 1
-
-
 def test_統計情報が投入件数と妥当な平均年齢を返す(server: tuple[str, subprocess.Popen[str]]) -> None:
     base_url, _ = server
     response = httpx.get(f"{base_url}/users/stats")
@@ -130,7 +122,6 @@ def test_統計情報が投入件数と妥当な平均年齢を返す(server: tu
     ("path", "expected_status"),
     [
         ("/users?limit=0", 422),
-        ("/users/search", 422),
         ("/users/not-a-uuid", 422),
         ("/users/00000000-0000-4000-8000-000000000000", 404),
     ],

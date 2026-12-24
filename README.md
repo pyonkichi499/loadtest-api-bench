@@ -32,8 +32,7 @@ Locust を使った負荷テスト用 FastAPI バックエンド。Cloud Run 上
 | `GET /health` | 即時レスポンス | ベースライン測定 |
 | `GET /users/{id}` | PK (UUID) 指定の 1 件取得 | 最速パターン |
 | `GET /users?limit=N` | 一覧取得 (LIMIT) | レスポンスサイズの影響 |
-| `GET /users/search?name=X` | インデックスなしカラムの検索 | full scan の負荷 |
-| `GET /users/stats` | 集計 (COUNT, AVG) | 重いクエリの影響 |
+| `GET /users/stats` | 集計 (COUNT, AVG) | 重いクエリ・full scan の影響 |
 
 各エンドポイントは 3 つの DB (Cloud SQL / Spanner / BigQuery) に対応するバリアントを持つ。
 

@@ -39,11 +39,6 @@ DBAccessor (基底: SQL 組み立て + ビジネスロジック)
 
 ```python
 class DBAccessor(ABC):
-    @staticmethod
-    def _escape_like(value: str) -> str:
-        """LIKE ワイルドカード文字（%, _）をバックスラッシュでエスケープする。"""
-        return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-
     async def get_user_by_id(self, user_id: str) -> UserSchema | None:
         stmt = select(User).where(User.id == user_id)
         row = await self._scalar_one_or_none(stmt)
@@ -51,12 +46,6 @@ class DBAccessor(ABC):
 
     async def list_users(self, limit: int = 100) -> list[UserSchema]:
         stmt = select(User).limit(limit)
-        rows = await self._scalars_all(stmt)
-        return [UserSchema.model_validate(r) for r in rows]
-
-    async def search_users(self, name: str) -> list[UserSchema]:
-        escaped = self._escape_like(name)
-        stmt = select(User).where(User.name.ilike(f"%{escaped}%", escape="\\"))
         rows = await self._scalars_all(stmt)
         return [UserSchema.model_validate(r) for r in rows]
 
@@ -142,23 +131,8 @@ class BigQueryAccessor(SyncDBAccessor):
 | 差異 | 影響 | 対処 |
 |---|---|---|
 | Spanner は auto-increment 不可 | PK 生成方式 | UUID に統一済み (全 DB 共通) |
-| Spanner は `ILIKE` 未対応 | `search_users` のクエリ | SpannerAccessor で `search_users` を override |
 | BigQuery は集計が得意だがレイテンシ高い | `get_stats` の挙動 | override 不要 (同じ SQL で動くが遅い) |
 | コネクションプール設定 | engine 生成時 | 各末端クラスのコンストラクタで吸収 |
-
-Spanner の `ILIKE` 問題の対処例:
-
-```python
-class SpannerAccessor(SyncDBAccessor):
-    async def search_users(self, name: str) -> list[UserSchema]:
-        """Spanner は ILIKE 未対応のため、LOWER + LIKE で代替する。"""
-        escaped = self._escape_like(name.lower())
-        stmt = select(User).where(
-            func.lower(User.name).like(f"%{escaped}%", escape="\\")
-        )
-        rows = await self._scalars_all(stmt)
-        return [UserSchema.model_validate(r) for r in rows]
-```
 
 ## async / sync の設計
 
@@ -244,8 +218,6 @@ t-wada 式 TDD (Red-Green-Refactor) に従う。
 | `test_存在しないIDはNoneを返す` | 該当なしの場合の挙動 |
 | `test_一覧取得でlimitが効く` | limit=10 で 10 件だけ返る |
 | `test_limit未指定でデフォルト100件` | デフォルト値の確認 |
-| `test_名前で部分一致検索できる` | ILIKE 相当の動作 |
-| `test_検索結果0件は空リストを返す` | 該当なしの場合 |
 | `test_統計情報でcountとavg_ageが返る` | 集計クエリの動作 |
 | `test_データ0件の統計情報` | 空テーブルでの集計 |
 
@@ -257,7 +229,6 @@ t-wada 式 TDD (Red-Green-Refactor) に従う。
 | `test_存在しないIDで404が返る` | エラーレスポンス |
 | `test_GET_usersでリスト取得できる` | 一覧の正常系 |
 | `test_limitにマイナス値で422が返る` | バリデーション |
-| `test_GET_users_searchで検索できる` | 検索の正常系 |
 | `test_GET_users_statsで統計取得できる` | 集計の正常系 |
 | `test_healthチェックで200が返る` | ヘルスチェック |
 

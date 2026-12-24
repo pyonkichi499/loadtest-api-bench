@@ -7,7 +7,7 @@ BigQuery / Cloud SQL / Spannerを用意せず、SQLiteファイルを使ってAP
 
 - FastAPIアプリケーションの起動
 - APIルーティングとクエリパラメータのバリデーション
-- SQLiteを使ったユーザー取得、一覧、検索、集計
+- SQLiteを使ったユーザー取得、一覧、集計
 - Swagger UI
 - `X-Process-Time`レスポンスヘッダー
 
@@ -123,27 +123,6 @@ curl -sS "http://127.0.0.1:8000/users/${USER_ID}" | jq
 - HTTPステータス: `200`
 - レスポンスの`id`が`USER_ID`と一致する
 
-### 名前検索
-
-シードデータから実在する名前の一部を取得して検索します。
-
-```bash
-SEARCH_NAME="$(
-  curl -sS "http://127.0.0.1:8000/users?limit=1" |
-    jq -r '.[0].name | split(" ")[0]' |
-    jq -sRr @uri
-)"
-
-curl -sS \
-  "http://127.0.0.1:8000/users/search?name=${SEARCH_NAME}" |
-  jq
-```
-
-期待値:
-
-- HTTPステータス: `200`
-- 1件以上のユーザーが返る
-
 ### 統計情報
 
 ```bash
@@ -161,7 +140,6 @@ curl -sS http://127.0.0.1:8000/users/stats | jq
 
 ```bash
 curl -i "http://127.0.0.1:8000/users?limit=0"
-curl -i "http://127.0.0.1:8000/users/search"
 curl -i "http://127.0.0.1:8000/users/not-a-uuid"
 ```
 

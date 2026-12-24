@@ -105,22 +105,6 @@ async def single_record_accessor() -> AsyncGenerator[tuple[DBAccessor, str], Non
 
 
 @pytest.fixture
-async def wildcard_db_accessor() -> AsyncGenerator[DBAccessor, None]:
-    engine: AsyncEngine = await _create_test_engine()
-    wildcard_users: list[dict[str, str | int]] = [
-        {"name": "Alice Smith", "age": 30, "email": "alice@example.com"},
-        {"name": "100% Juice", "age": 25, "email": "juice@example.com"},
-        {"name": "Bob Johnson", "age": 28, "email": "bob@example.com"},
-        {"name": "user_name_test", "age": 22, "email": "under@example.com"},
-        {"name": "Normal User", "age": 35, "email": "normal@example.com"},
-    ]
-    await _seed_users(engine, wildcard_users)
-    accessor: DBAccessor = AsyncDBAccessor(engine)
-    yield accessor
-    await _cleanup_engine(engine)
-
-
-@pytest.fixture
 async def async_client(
     seeded_accessor_with_ids: tuple[DBAccessor, list[str]],
 ) -> AsyncGenerator[tuple[AsyncClient, list[str]], None]:
