@@ -50,12 +50,14 @@ case "${DB_TYPE}" in
 esac
 
 SERVICE_NAME="${SERVICE_NAME_PREFIX}-${DB_TYPE//_/-}"
+RUN_SERVICE_ACCOUNT="${GCP_RUN_SERVICE_ACCOUNT:-${SERVICE_NAME}@${PROJECT_ID}.iam.gserviceaccount.com}"
 
 echo "================================================"
 echo "Deploying ${SERVICE_NAME} to Cloud Run"
 echo "  Project:  ${PROJECT_ID}"
 echo "  Region:   ${REGION}"
 echo "  DB Type:  ${DB_TYPE}"
+echo "  Run SA:   ${RUN_SERVICE_ACCOUNT}"
 echo "  Image:    ${IMAGE_NAME}:latest"
 echo "================================================"
 
@@ -118,6 +120,7 @@ gcloud run deploy "${SERVICE_NAME}" \
     --image "${IMAGE_NAME}:latest" \
     --region "${REGION}" \
     --platform managed \
+    --service-account "${RUN_SERVICE_ACCOUNT}" \
     --allow-unauthenticated \
     --port 8080 \
     --memory 512Mi \
