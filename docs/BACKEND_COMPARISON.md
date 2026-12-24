@@ -40,7 +40,7 @@ ID の 1 行取得だけでは「BigQuery は遅い」で終わり、BigQuery �
 | データ量 | 10 万行と 1,000 万行 | 索引のある DB は 1 行取得がほぼ変わらず、BigQuery は読む量が増える見込み |
 | 費用 | 100 万リクエストあたり、何もしない 1 か月あたり | 使った分の課金と、時間の課金の違い |
 
-今の負荷試験ツールが対応しているのは `/users/{id}` の 2 つ（低い負荷・曲線）だけです。
+今の負荷試験ツールが対応しているのは `/users/{id}` の 2 つ（低い負荷・曲線）だけです。`/users/stats` は毎回同じ SQL なので、BigQuery では 2 回目からキャッシュが返ります。集計を比べるには、API 側でクエリキャッシュを切れるようにする必要があります。
 
 ### 2. 何をそろえ、何をそろえないか
 
@@ -56,7 +56,7 @@ ID の 1 行取得だけでは「BigQuery は遅い」で終わり、BigQuery �
 | BigQuery / Spanner | 約 5（`asyncio.to_thread` の既定。CPU 数 + 4） | スレッド待ちで頭打ち |
 | Cloud SQL | 15（`APP_POOL_SIZE` 5 + `APP_MAX_OVERFLOW` 10） | 10 インスタンスで最大 150 接続。小さい構成では DB の接続上限を超える |
 
-- Cloud SQL for PostgreSQL の `max_connections` の既定はメモリで決まり、約 0.5 GB で 25、約 1.7 GB で 50、3.75 GB で 100 です。小さい構成では `APP_POOL_SIZE` × 最大インスタンス数がこれを下回るようにします。
+- Cloud SQL for PostgreSQL の `max_connections` の既定はメモリで決まり、約 0.5 GB で 25、約 1.7 GB で 50、3.75 GB で 100 です。小さい構成では （`APP_POOL_SIZE` + `APP_MAX_OVERFLOW`）× 最大インスタンス数がこれを下回るようにします。
 - BigQuery / Spanner はスレッド数だけを増やしても、SQLAlchemy の接続プール（5 + 10）により 15 本で止まります（ローカルの偽 BigQuery で確認）。3 つの DB をそろえるには、スレッド数とプール数の両方を設定できるようにする必要があります。
 - 簡単にそろえるなら、BigQuery / Spanner のスレッド数を 15 にすれば、既定の Cloud SQL と同じ本数になります。
 
@@ -113,7 +113,7 @@ ID の 1 行取得だけでは「BigQuery は遅い」で終わり、BigQuery �
 - `scripts/seed.py`: Cloud SQL と Spanner への投入（今は SQLite と BigQuery だけ）
 - Cloud SQL / Spanner のテーブル定義（`schemas/` は BigQuery だけ）
 - スレッド数とプール数の設定、時間の内訳ログ
-- 負荷試験ツールの `/users/stats` 対応
+- 負荷試験ツールの `/users/stats` 対応と、BigQuery のクエリキャッシュを切る設定
 - 実 DB での結合テスト（`docs/ROADMAP.md` の Phase 3）
 
 ## 出典
