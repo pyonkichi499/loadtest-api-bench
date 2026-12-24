@@ -37,3 +37,7 @@ seed.db
 # Temporary
 tmp/
 .tmp/
+
+# Load test (ID 一覧と結果。結果にはサービス URL などが入る)
+loadtest/data/
+loadtest/results/

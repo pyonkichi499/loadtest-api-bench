@@ -69,8 +69,9 @@ loadtest-api-bench/
 │   ├── test_openapi_spec.py    # api.yaml vs implementation OpenAPI diff
 │   ├── test_config.py          # Settings validation tests
 │   ├── test_lifespan.py        # Engine disposal tests
+│   ├── test_loadtest.py        # Load test tooling unit tests (no load is generated)
 │   └── test_smoke.py           # Real uvicorn smoke tests (marker: smoke)
-└── (Locust scenarios are in a separate repository)
+└── loadtest/                   # Load test tooling (k6 / Locust), see loadtest/README.md
 ```
 
 ## Development Commands
@@ -84,7 +85,7 @@ uv run uvicorn loadtest_api.main:app --reload  # Local dev server
 ## Implementation Status & Roadmap
 
 Initial implementation (project setup, `api.yaml`, FastAPI app, DI, repositories, Dockerfile, Cloud Run deploy script, and Phase 1 local stabilization) is complete.
-See `docs/ROADMAP.md` for the upcoming phases (Phase 2+: real DB setup & seeding, DB integration tests, Cloud Run reproducibility, and Locust load testing in a separate repository).
+See `docs/ROADMAP.md` for the upcoming phases (Phase 2+: real DB setup & seeding, DB integration tests, Cloud Run reproducibility, and load testing with `loadtest/`).
 
 ## Test Naming Convention
 

@@ -1,0 +1,31 @@
+{
+  "smoke": {
+    "description": "動作確認: 1 RPS で 1 分",
+    "steps": [{ "rate": 1, "ramp": 0, "hold": 60 }]
+  },
+  "baseline": {
+    "description": "基準値: 5 RPS で 5 分（最初の 1 分はウォームアップとして集計から除く）",
+    "steps": [{ "rate": 5, "ramp": 60, "hold": 300 }]
+  },
+  "ramp": {
+    "description": "上限探し: 10 RPS から段階的に上げる（各段 20 秒で上げて 100 秒保持）",
+    "steps": [
+      { "rate": 10, "ramp": 60, "hold": 100 },
+      { "rate": 20, "ramp": 20, "hold": 100 },
+      { "rate": 30, "ramp": 20, "hold": 100 },
+      { "rate": 40, "ramp": 20, "hold": 100 },
+      { "rate": 60, "ramp": 20, "hold": 100 },
+      { "rate": 80, "ramp": 20, "hold": 100 },
+      { "rate": 100, "ramp": 20, "hold": 100 },
+      { "rate": 120, "ramp": 20, "hold": 100 }
+    ]
+  },
+  "soak": {
+    "description": "持続: --steps で上限の 7〜8 割の RPS を指定して 10 分",
+    "steps": [{ "rate": null, "ramp": 60, "hold": 600 }]
+  },
+  "coldstart": {
+    "description": "コールドスタート: インスタンス 0 の状態からいきなり 20 RPS を 2 分",
+    "steps": [{ "rate": 20, "ramp": 0, "hold": 120 }]
+  }
+}

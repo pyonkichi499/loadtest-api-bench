@@ -69,8 +69,9 @@ loadtest-api-bench/
 │   ├── test_openapi_spec.py    # api.yaml と実装 OpenAPI の差分テスト
 │   ├── test_config.py          # 設定バリデーションのテスト
 │   ├── test_lifespan.py        # Engine 破棄のテスト
+│   ├── test_loadtest.py        # 負荷試験ツールの単体テスト（負荷はかけない）
 │   └── test_smoke.py           # uvicorn 実起動のスモークテスト (marker: smoke)
-└── (Locust シナリオは別リポジトリで管理予定)
+└── loadtest/                   # 負荷試験ツール（k6 / Locust）。loadtest/README.md を参照
 ```
 
 ## 開発コマンド
@@ -84,7 +85,7 @@ uv run uvicorn loadtest_api.main:app --reload  # ローカル開発サーバー�
 ## 実装状況とロードマップ
 
 初期実装（プロジェクト初期化、`api.yaml`、FastAPI 本体、DI、各 DB Repository、Dockerfile、Cloud Run デプロイスクリプト、および Phase 1 ローカル実行の安定化）は完了済み。
-以降のフェーズ（Phase 2 以降: 実 DB 構築・シード投入、DB 別結合テスト、Cloud Run デプロイ再現性確保、別リポジトリでの Locust 負荷試験）は `docs/ROADMAP.md` を参照。
+以降のフェーズ（Phase 2 以降: 実 DB 構築・シード投入、DB 別結合テスト、Cloud Run デプロイ再現性確保、`loadtest/` による負荷試験）は `docs/ROADMAP.md` を参照。
 
 ## テストメソッド命名規約
 
