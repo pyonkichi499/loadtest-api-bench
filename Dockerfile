@@ -39,4 +39,4 @@ ENV PORT=8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
     CMD python -c "import urllib.request, os; urllib.request.urlopen(f'http://localhost:{os.environ.get(\"PORT\", \"8080\")}/health')"
 
-CMD ["sh", "-c", "uvicorn loadtest_api.main:app --host 0.0.0.0 --port ${PORT}"]
+CMD ["sh", "-c", "exec uvicorn loadtest_api.main:app --host 0.0.0.0 --port ${PORT}"]
