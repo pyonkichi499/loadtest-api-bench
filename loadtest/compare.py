@@ -1,6 +1,6 @@
 """複数回の結果を段ごとに並べる。
 
-Usage: python3 -m loadtest.compare <結果ディレクトリ> <結果ディレクトリ> ...
+Usage: uv run python -m loadtest.compare <結果ディレクトリ> <結果ディレクトリ> ...
 """
 
 import json

@@ -29,7 +29,21 @@
 
 ### 1. 負荷をかける場所
 
-本計測は、API と同じリージョンの GCE から流します（手元の回線がボトルネックにならないように）。`smoke` は手元からでも構いません。
+**BigQuery を測る間は、手元の PC で十分です。** 上限が 100 RPS 程度で、1 リクエストの応答も小さいため、PC も回線も詰まりません。応答時間にはネットワークの往復が乗りますが、クエリの時間に比べて小さく、`アプリ内p95` には含まれません。
+
+| 測る対象 | 場所 |
+|---|---|
+| BigQuery | 手元の PC |
+| Cloud SQL / Spanner（応答が数 ms、1,000 RPS 以上） | API と同じリージョンの GCE |
+
+#### 手元の PC の場合
+
+[k6](https://grafana.com/docs/k6/latest/set-up/install-k6/)、uv、gcloud CLI（`bq` を含む）を入れ、`gcloud auth login` を済ませます。Mac なら k6 は `brew install k6` で入ります。
+
+- 修正前後を比べるときは、同じ PC・同じ回線から流してください。
+- 試験中に PC をスリープさせないでください（Mac なら `caffeinate -i` をコマンドの前に付ける）。
+
+#### GCE の場合
 
 ```bash
 # 負荷をかける VM 用のサービスアカウント
@@ -66,7 +80,6 @@ curl -LsSf https://astral.sh/uv/install.sh | sh && source ~/.local/bin/env
 
 - 接続が切れても試験が続くよう、`tmux` の中で実行してください。
 - 使い終わったら VM を消します: `gcloud compute instances delete loadgen --zone "${GCP_REGION}-a"`
-- `run.py` などは Python 3.11 以上の標準ライブラリだけで動きます。
 
 ### 2. 環境変数
 
@@ -115,8 +128,8 @@ gcloud run services add-iam-policy-binding loadtest-api-bigquery \
 `bq` を使える人の権限で実行します（手元で実行し、`loadtest/data/ids.txt` を VM に `gcloud compute scp` で送っても構いません）。
 
 ```bash
-python3 -m loadtest.bq check   # クラスタリングと 1 クエリのスキャン量（ドライラン。課金なし）
-python3 -m loadtest.bq ids     # 実在する ID を loadtest/data/ids.txt に書き出す（課金 10 MB 程度）
+uv run python -m loadtest.bq check   # クラスタリングと 1 クエリのスキャン量（ドライラン。課金なし）
+uv run python -m loadtest.bq ids     # 実在する ID を loadtest/data/ids.txt に書き出す（課金 10 MB 程度）
 ```
 
 - `schemas/bigquery/users.sql` にはクラスタリングの指定がなく、1 クエリごとに表全体を読みます。10 万行なら約 10 MB なので、クラスタリングしても費用は最低課金の 10 MB からほぼ変わりません。行数を増やすときは `CLUSTER BY id` が必要です。
@@ -143,16 +156,16 @@ gcloud run services update loadtest-api-bigquery \
 
 ```bash
 # 1. 動作確認: 1 RPS × 1 分（60 件）
-python3 -m loadtest.run k6 smoke
+uv run python -m loadtest.run k6 smoke
 
 # 2. 基準値: 5 RPS × 5 分（約 1,650 件）
-python3 -m loadtest.run k6 baseline --label "修正前"
+uv run python -m loadtest.run k6 baseline --label "修正前"
 
 # 3. 上限探し: 10→20→30→40→60→80→100→120 RPS（最長 17 分、最大 約 5.4 万件 ≒ $3.2）
-python3 -m loadtest.run k6 ramp --label "修正前"
+uv run python -m loadtest.run k6 ramp --label "修正前"
 
 # 4. Locust で確かめる: k6 で見えた上限の前後だけ流す（例: 上限が 40 だった場合）
-python3 -m loadtest.run locust ramp --steps 30,40,60 --label "修正前"
+uv run python -m loadtest.run locust ramp --steps 30,40,60 --label "修正前"
 ```
 
 `smoke` のあと、[BigQuery 側の集計](#bigquery-側の集計)でキャッシュヒットが 0 か、1 リクエストの課金量が想定どおりかを確かめてから先へ進んでください。
@@ -161,10 +174,10 @@ python3 -m loadtest.run locust ramp --steps 30,40,60 --label "修正前"
 
 ```bash
 # 持続: 上限の 7〜8 割で 10 分（上限 40 なら 30 RPS で約 1.9 万件 ≒ $1.1）
-python3 -m loadtest.run k6 soak --steps 30
+uv run python -m loadtest.run k6 soak --steps 30
 
 # コールドスタート: 最小インスタンスを 0 にし、15 分以上アクセスを止めてインスタンスが 0 になってから
-python3 -m loadtest.run k6 coldstart
+uv run python -m loadtest.run k6 coldstart
 ```
 
 ### レートの上げ方
@@ -208,7 +221,7 @@ python3 -m loadtest.run k6 coldstart
 ### 修正前後を比べる
 
 ```bash
-python3 -m loadtest.compare loadtest/results/<修正前> loadtest/results/<修正後>
+uv run python -m loadtest.compare loadtest/results/<修正前> loadtest/results/<修正後>
 ```
 
 コミットは負荷をかけた側のチェックアウトの値です。デプロイ済みの API を見分けるには、リビジョンを見てください。
@@ -216,7 +229,7 @@ python3 -m loadtest.compare loadtest/results/<修正前> loadtest/results/<修�
 ### BigQuery 側の集計
 
 ```bash
-python3 -m loadtest.bq report loadtest/results/<結果>
+uv run python -m loadtest.bq report loadtest/results/<結果>
 ```
 
 試験時間帯のジョブを段ごとに集計します（最低 10 MB の課金）。`roles/bigquery.resourceViewer` と `roles/bigquery.user` が要ります。`--print-sql` で SQL だけ表示できます。
@@ -263,6 +276,6 @@ APP_DB_TYPE=sqlite APP_SQLITE_PATH=seed.db uv run uvicorn loadtest_api.main:app 
 
 # 別の端末で
 python3 -c "import sqlite3; print(*[r[0] for r in sqlite3.connect('seed.db').execute('SELECT id FROM users')], sep='\n')" > /tmp/ids.txt
-python3 -m loadtest.run k6 ramp --base-url http://localhost:8000 --service '' \
+uv run python -m loadtest.run k6 ramp --base-url http://localhost:8000 --service '' \
   --ids /tmp/ids.txt --steps 5,10 --ramp 5 --hold 10
 ```

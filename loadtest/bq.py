@@ -1,9 +1,9 @@
 """BigQuery 側の準備と確認（bq コマンドを呼ぶだけ。標準ライブラリのみ）。
 
 Usage:
-    python3 -m loadtest.bq check           # クラスタリングと 1 クエリのスキャン量（ドライラン。課金なし）
-    python3 -m loadtest.bq ids             # 実在する ID をファイルに書き出す（課金 10 MB 程度）
-    python3 -m loadtest.bq report <結果>   # 試験時間帯のジョブを段ごとに集計する（課金 10 MB〜）
+    uv run python -m loadtest.bq check           # クラスタリングと 1 クエリのスキャン量（ドライラン。課金なし）
+    uv run python -m loadtest.bq ids             # 実在する ID をファイルに書き出す（課金 10 MB 程度）
+    uv run python -m loadtest.bq report <結果>   # 試験時間帯のジョブを段ごとに集計する（課金 10 MB〜）
 """
 
 import argparse
@@ -136,7 +136,7 @@ def report(a: argparse.Namespace) -> None:
 
 
 def main() -> None:
-    p = argparse.ArgumentParser(prog="python3 -m loadtest.bq")
+    p = argparse.ArgumentParser(prog="uv run python -m loadtest.bq")
     p.add_argument("--project", default=os.environ.get("APP_BIGQUERY_PROJECT"))
     p.add_argument("--dataset", default=os.environ.get("APP_BIGQUERY_DATASET"))
     p.add_argument("--table", default="users")

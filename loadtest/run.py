@@ -1,9 +1,9 @@
 """負荷試験の実行スクリプト（標準ライブラリのみ）。
 
 Usage:
-    python3 -m loadtest.run k6 smoke --base-url https://... --dry-run
-    python3 -m loadtest.run k6 ramp --label "修正前"
-    python3 -m loadtest.run locust ramp --steps 40,60,80
+    uv run python -m loadtest.run k6 smoke --base-url https://... --dry-run
+    uv run python -m loadtest.run k6 ramp --label "修正前"
+    uv run python -m loadtest.run locust ramp --steps 40,60,80
 
 詳しい手順は loadtest/README.md を参照。
 """
@@ -127,7 +127,7 @@ def cache_warning(backend: str, service: dict[str, Any] | None) -> str | None:
 
 def load_ids(path: Path) -> list[str]:
     if not path.exists():
-        raise SystemExit(f"ID ファイルがありません: {path}（python3 -m loadtest.bq ids で作成）")
+        raise SystemExit(f"ID ファイルがありません: {path}（uv run python -m loadtest.bq ids で作成）")
     ids = path.read_text(encoding="utf-8").split()
     uuid_re = re.compile(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
     if not ids or not all(uuid_re.fullmatch(i) for i in ids):
@@ -232,7 +232,7 @@ def build_command(tool: str, out: Path, web: bool) -> list[str]:
 
 def parse_args(argv: list[str] | None) -> argparse.Namespace:
     env = os.environ.get
-    p = argparse.ArgumentParser(prog="python3 -m loadtest.run", description="GET /users/{id} の負荷試験")
+    p = argparse.ArgumentParser(prog="uv run python -m loadtest.run", description="GET /users/{id} の負荷試験")
     p.add_argument("tool", choices=["k6", "locust"])
     p.add_argument("profile", choices=list(plan.load_profiles()))
     p.add_argument("--base-url", default=env("BASE_URL"), help="Cloud Run の URL（環境変数 BASE_URL）")
