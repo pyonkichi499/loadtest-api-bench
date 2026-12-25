@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-Load testing API backend built with FastAPI. Compares Cloud SQL / Spanner / BigQuery response characteristics on Cloud Run using Locust.
+Load testing API backend built with FastAPI. Compares Cloud SQL / Spanner / BigQuery response characteristics on Cloud Run using k6 and Locust.
 
 ## Key Decisions (Already Finalized)
 
@@ -21,6 +21,16 @@ These decisions have been made and MUST be followed:
 9. **DB operations**: Read-only (no writes)
 10. **Seed data**: ~100,000 records
 11. **Repository**: `loadtest-api-bench` (public on GitHub)
+
+## Do Not Run Without Explicit Instruction
+
+The user runs these themselves. Do not run them unless the user explicitly asks for that specific run in the current conversation. Preparing code, showing the command, and `--dry-run` are fine.
+
+- **Load generation** against any deployed service or real DB: `loadtest.run`, `k6`, `locust`, `oha`, `vegeta`, or loops of requests
+- **Deploys and cloud changes**: `./deploy.sh`, and any `gcloud` / `bq` command that creates, updates, or deletes resources, IAM, or data (including `scripts/seed.py` against a real DB)
+- **Billed BigQuery queries**: `loadtest.bq ids`, `loadtest.bq report`, `bq query` without `--dry_run`
+
+Read-only commands (`gcloud ... describe` / `list`, `bq show`, `loadtest.bq check`) and load against a local server (SQLite) are allowed.
 
 ## Project Structure
 
@@ -68,9 +78,11 @@ loadtest-api-bench/
 │   ├── test_api_contract.py    # schemathesis contract tests
 │   ├── test_openapi_spec.py    # api.yaml vs implementation OpenAPI diff
 │   ├── test_config.py          # Settings validation tests
+│   ├── test_bigquery_accessor.py  # BigQuery connection settings tests
 │   ├── test_lifespan.py        # Engine disposal tests
+│   ├── test_loadtest.py        # Load test tooling unit tests (no load is generated)
 │   └── test_smoke.py           # Real uvicorn smoke tests (marker: smoke)
-└── (Locust scenarios are in a separate repository)
+└── loadtest/                   # Load test tooling (k6 / Locust), see loadtest/README.md
 ```
 
 ## Development Commands
@@ -84,7 +96,7 @@ uv run uvicorn loadtest_api.main:app --reload  # Local dev server
 ## Implementation Status & Roadmap
 
 Initial implementation (project setup, `api.yaml`, FastAPI app, DI, repositories, Dockerfile, Cloud Run deploy script, and Phase 1 local stabilization) is complete.
-See `docs/ROADMAP.md` for the upcoming phases (Phase 2+: real DB setup & seeding, DB integration tests, Cloud Run reproducibility, and Locust load testing in a separate repository).
+See `docs/ROADMAP.md` for the upcoming phases (Phase 2+: real DB setup & seeding, DB integration tests, Cloud Run reproducibility, and load testing with `loadtest/`).
 
 ## Test Naming Convention
 

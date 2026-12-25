@@ -2,7 +2,7 @@
 
 ## プロジェクト概要
 
-FastAPI で構築した負荷テスト用 API バックエンド。Locust を使い、Cloud Run 上で Cloud SQL / Spanner / BigQuery のレスポンス特性を比較する。
+FastAPI で構築した負荷テスト用 API バックエンド。k6 と Locust を使い、Cloud Run 上で Cloud SQL / Spanner / BigQuery のレスポンス特性を比較する。
 
 ## 決定済み事項 (変更不可)
 
@@ -21,6 +21,16 @@ FastAPI で構築した負荷テスト用 API バックエンド。Locust を使
 9. **DB 操作**: Read のみ (Write なし)
 10. **シードデータ**: 約 10 万件
 11. **リポジトリ**: `loadtest-api-bench` (GitHub public)
+
+## 指示なしに実行しないこと
+
+以下はユーザーが自分で実行する。現在の会話で、その実行をユーザーが明示的に頼んだ場合を除き、実行しないこと。コードの準備、コマンドの提示、`--dry-run` は構わない。
+
+- デプロイ済みのサービスや実 DB への**負荷の実行**: `loadtest.run`、`k6`、`locust`、`oha`、`vegeta`、リクエストの繰り返し
+- **デプロイとクラウドの変更**: `./deploy.sh`、リソース・IAM・データを作成・変更・削除する `gcloud` / `bq` コマンド（実 DB への `scripts/seed.py` を含む）
+- **課金される BigQuery のクエリ**: `loadtest.bq ids`、`loadtest.bq report`、`--dry_run` なしの `bq query`
+
+読み取りだけのコマンド（`gcloud ... describe` / `list`、`bq show`、`loadtest.bq check`）と、ローカルサーバー（SQLite）への負荷は構わない。
 
 ## プロジェクト構成
 
@@ -68,9 +78,11 @@ loadtest-api-bench/
 │   ├── test_api_contract.py    # schemathesis 契約テスト
 │   ├── test_openapi_spec.py    # api.yaml と実装 OpenAPI の差分テスト
 │   ├── test_config.py          # 設定バリデーションのテスト
+│   ├── test_bigquery_accessor.py  # BigQuery 接続設定のテスト
 │   ├── test_lifespan.py        # Engine 破棄のテスト
+│   ├── test_loadtest.py        # 負荷試験ツールの単体テスト（負荷はかけない）
 │   └── test_smoke.py           # uvicorn 実起動のスモークテスト (marker: smoke)
-└── (Locust シナリオは別リポジトリで管理予定)
+└── loadtest/                   # 負荷試験ツール（k6 / Locust）。loadtest/README.md を参照
 ```
 
 ## 開発コマンド
@@ -84,7 +96,7 @@ uv run uvicorn loadtest_api.main:app --reload  # ローカル開発サーバー�
 ## 実装状況とロードマップ
 
 初期実装（プロジェクト初期化、`api.yaml`、FastAPI 本体、DI、各 DB Repository、Dockerfile、Cloud Run デプロイスクリプト、および Phase 1 ローカル実行の安定化）は完了済み。
-以降のフェーズ（Phase 2 以降: 実 DB 構築・シード投入、DB 別結合テスト、Cloud Run デプロイ再現性確保、別リポジトリでの Locust 負荷試験）は `docs/ROADMAP.md` を参照。
+以降のフェーズ（Phase 2 以降: 実 DB 構築・シード投入、DB 別結合テスト、Cloud Run デプロイ再現性確保、`loadtest/` による負荷試験）は `docs/ROADMAP.md` を参照。
 
 ## テストメソッド命名規約
 

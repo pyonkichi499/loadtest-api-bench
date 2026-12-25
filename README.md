@@ -71,6 +71,11 @@ uv sync
 uv run pytest tests/ -v
 ```
 
+### 負荷試験
+
+k6 / Locust による負荷試験の手順は [loadtest/README.md](loadtest/README.md) を参照してください。
+DB を増やして比較するときの検討事項は [docs/BACKEND_COMPARISON.md](docs/BACKEND_COMPARISON.md) にまとめています。
+
 ### ローカル起動
 
 ユーザーAPIを確認するには、SQLiteファイルにテストデータを作成してから起動します。
