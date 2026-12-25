@@ -93,18 +93,17 @@ curl -LsSf https://astral.sh/uv/install.sh | sh && source ~/.local/bin/env
 
 | 変数 | 用途 | 例 |
 |---|---|---|
-| `BASE_URL` | 対象の URL（必須） | `https://loadtest-api-bigquery-xxxx.a.run.app` |
+| `BASE_URL` | 対象の URL。省略すると `LT_SERVICE` のサービスから自動で調べる | `http://localhost:8000` |
 | `LT_AUTH` | ID トークンの取り方。`none`（既定） / `gcloud` / `metadata` | `metadata` |
 | `LT_BACKEND` | API がつないでいる DB。`bigquery`（既定） / `cloud-sql` / `spanner` | `bigquery` |
 | `LT_SERVICE` | Cloud Run サービス名（既定: `loadtest-api-<LT_BACKEND>`） | |
 | `GCP_PROJECT_ID`, `GCP_REGION` | Cloud Run の設定を結果に記録するときに使う | `.env` と同じ |
 | `APP_BIGQUERY_PROJECT`, `APP_BIGQUERY_DATASET` | `loadtest.bq` で使う | `.env` と同じ |
 
+`.env` に設定済みなら、ターミナルを開くたびに読み込むだけです（direnv を使っていれば不要）。
+
 ```bash
-export GCP_PROJECT_ID=... GCP_REGION=asia-northeast1
-export APP_BIGQUERY_PROJECT="${GCP_PROJECT_ID}" APP_BIGQUERY_DATASET=...
-export BASE_URL=$(gcloud run services describe loadtest-api-bigquery \
-  --project "${GCP_PROJECT_ID}" --region "${GCP_REGION}" --format='value(status.url)')
+set -a && source .env && set +a
 ```
 
 ### 3. 認証（ID トークン）
@@ -147,7 +146,15 @@ uv run python -m loadtest.bq ids     # 実在する ID を loadtest/data/ids.txt
 
 **クエリキャッシュ**: 重複してよいのは、API が BigQuery の結果キャッシュを使わない設定（`APP_BIGQUERY_USE_QUERY_CACHE=false`、既定）だからです。`deploy.sh` がこの値を設定し、`run.py` はデプロイ済みの設定を確認して、切れていなければ警告します。この設定が入る前にデプロイしたサービスは、**一度再デプロイが必要**です。実際に当たった数は `loadtest.bq report` で分かります。
 
-### 5. Cloud Run の設定をそろえる
+### 5. 費用の上限を決める（初回のみ）
+
+`run.py` の自動停止は、このツールからの負荷にしか効きません。BigQuery の [1 日あたりの上限](https://docs.cloud.google.com/bigquery/docs/custom-quotas)は既定で 200 TiB（約 $1,250 分）なので、下げておくと安心です。
+
+- 設定場所: Google Cloud コンソールの「IAM と管理」→「割り当てとシステム上限」で BigQuery API の **Query usage per day** を選び、値を変更
+- 目安: 1 TiB（約 10 万リクエスト ≒ $6）。上限探しを 1 回流しても最大約 0.5 TiB
+- 同じプロジェクトの他のクエリも止まるので、共用のプロジェクトでは注意してください。厳密な上限ではなく、少し超えることがあります
+
+### 6. Cloud Run の設定をそろえる
 
 比べる試験の間は設定を固定します。本計測の前に最小インスタンスを 1 以上にします（その間は課金が続くので、終わったら 0 に戻す）。
 
@@ -200,9 +207,15 @@ uv run python -m loadtest.run k6 coldstart
 
 段の保持に入って 30 秒たってから、その段の**エラー率が 5%** または **p95 が 5 秒**を超えると止まります（`--abort-error-rate`、`--abort-p95-ms` で変更）。手で止めるときは Ctrl+C を 1 回だけ押すと、そこまでの結果が保存されます。
 
-### Locust のブラウザ画面
+### 途中経過をブラウザで見る
 
-`--web` を付けると http://localhost:8089 で経過を見られます。VM で動かすときは、手元から `gcloud compute ssh loadgen --zone "${GCP_REGION}-a" -- -L 8089:localhost:8089` でつなぎます。
+**k6**: 環境変数を付けると、実行中だけ http://localhost:5665 にグラフが出ます。
+
+```bash
+K6_WEB_DASHBOARD=true uv run python -m loadtest.run k6 ramp --steps 3,5,10
+```
+
+**Locust**: `--web` を付けると http://localhost:8089 で経過を見られます。VM で動かすときは、手元から `gcloud compute ssh loadgen --zone "${GCP_REGION}-a" -- -L 8089:localhost:8089` でつなぎます。
 
 ## 結果の見方
 
@@ -232,7 +245,7 @@ uv run python -m loadtest.run k6 coldstart
 uv run python -m loadtest.compare loadtest/results/<修正前> loadtest/results/<修正後>
 ```
 
-コミットは負荷をかけた側のチェックアウトの値です。デプロイ済みの API を見分けるには、リビジョンを見てください。
+「APIのコミット」は、`deploy.sh` がデプロイ時に付けたラベルの値です（`-dirty` は未コミットの変更を含むデプロイ）。ラベルが付く前のデプロイでは「不明」になります。
 
 ### BigQuery 側の集計
 
@@ -253,6 +266,8 @@ uv run python -m loadtest.bq report loadtest/results/<結果>
 | BigQuery の「実行」が伸びた | クエリそのもの | スキャン量と slot を確認 |
 | クライアントの p95 だけ伸び、アプリ内は変わらない | Cloud Run の入口での待ち、ネットワーク | インスタンス数を確認 |
 | 429 が出た | Cloud Run の最大インスタンス数 | Cloud Monitoring でインスタンス数が上限に達したか確認 |
+| 404 が出た | ID 一覧とデプロイ先のデータの不一致 | 表を作り直したら `loadtest.bq ids` をやり直す |
+| 500 が出た | API の例外 | Cloud Logging でエラーを見る（権限、表の名前、BigQuery の 1 日の上限など） |
 | 504 が出た | 60 秒のタイムアウト | 手前の段で応答が伸び始めた点を見る |
 | 「送れなかったリクエスト」が出た | k6 の VU 不足 | API が遅いだけなら上の行へ。そうでなければ `--max-vus` か VM を増やす |
 

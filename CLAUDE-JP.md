@@ -2,7 +2,7 @@
 
 ## プロジェクト概要
 
-FastAPI で構築した負荷テスト用 API バックエンド。Locust を使い、Cloud Run 上で Cloud SQL / Spanner / BigQuery のレスポンス特性を比較する。
+FastAPI で構築した負荷テスト用 API バックエンド。k6 と Locust を使い、Cloud Run 上で Cloud SQL / Spanner / BigQuery のレスポンス特性を比較する。
 
 ## 決定済み事項 (変更不可)
 
@@ -21,6 +21,16 @@ FastAPI で構築した負荷テスト用 API バックエンド。Locust を使
 9. **DB 操作**: Read のみ (Write なし)
 10. **シードデータ**: 約 10 万件
 11. **リポジトリ**: `loadtest-api-bench` (GitHub public)
+
+## 指示なしに実行しないこと
+
+以下はユーザーが自分で実行する。現在の会話で、その実行をユーザーが明示的に頼んだ場合を除き、実行しないこと。コードの準備、コマンドの提示、`--dry-run` は構わない。
+
+- デプロイ済みのサービスや実 DB への**負荷の実行**: `loadtest.run`、`k6`、`locust`、`oha`、`vegeta`、リクエストの繰り返し
+- **デプロイとクラウドの変更**: `./deploy.sh`、リソース・IAM・データを作成・変更・削除する `gcloud` / `bq` コマンド（実 DB への `scripts/seed.py` を含む）
+- **課金される BigQuery のクエリ**: `loadtest.bq ids`、`loadtest.bq report`、`--dry_run` なしの `bq query`
+
+読み取りだけのコマンド（`gcloud ... describe` / `list`、`bq show`、`loadtest.bq check`）と、ローカルサーバー（SQLite）への負荷は構わない。
 
 ## プロジェクト構成
 

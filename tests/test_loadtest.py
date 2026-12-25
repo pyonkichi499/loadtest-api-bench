@@ -137,8 +137,8 @@ def test_IDトークンの残り時間を読める() -> None:
 
 def test_CloudRunの設定からキャッシュ設定以外の環境変数を記録しない() -> None:
     service = {
-        "metadata": {"annotations": {}},
-        "status": {"latestReadyRevisionName": "api-00002"},
+        "metadata": {"annotations": {}, "labels": {"git-commit": "abc1234"}},
+        "status": {"latestReadyRevisionName": "api-00002", "url": "https://api.example.com"},
         "spec": {"template": {
             "metadata": {"annotations": {"autoscaling.knative.dev/maxScale": "10"}},
             "spec": {
@@ -156,6 +156,7 @@ def test_CloudRunの設定からキャッシュ設定以外の環境変数を記
     config = run.extract_service_config(service)
     assert (config["revision"], config["max_instances"], config["min_instances"]) == ("api-00002", "10", "0")
     assert config["bigquery_query_cache"] == "false"
+    assert (config["git_commit"], config["url"]) == ("abc1234", "https://api.example.com")
     assert "hidden" not in json.dumps(config)
 
 
@@ -169,7 +170,24 @@ def test_BigQuery以外や設定を記録しない実行ではキャッシュを
     assert run.cache_warning("bigquery", None) is None
 
 
+def test_BASE_URLがなくてもサービス名があれば実行できる(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("BASE_URL", raising=False)
+    monkeypatch.delenv("LT_SERVICE", raising=False)
+    args = run.parse_args(["k6", "smoke"])
+    assert (args.base_url, args.service) == (None, "loadtest-api-bigquery")
+    with pytest.raises(SystemExit):
+        run.parse_args(["k6", "smoke", "--service", ""])
+
+
 # --- BigQuery・比較 ---
+def test_途中停止した段は実際に流した秒数でジョブ数を割る(tmp_path: Path) -> None:
+    meta = {"steps": plan.build_steps("ramp", [10, 20], hold=100, ramp=0)}
+    assert bq.measured_seconds(meta, tmp_path) == {"10": 100, "20": 100}
+    summary = {"steps": [{"target_rps": 10, "measured_s": 100.0}, {"target_rps": 20, "measured_s": 40.0}]}
+    (tmp_path / "summary.json").write_text(json.dumps(summary))
+    assert bq.measured_seconds(meta, tmp_path) == {"10": 100.0, "20": 40.0}
+
+
 def test_BigQueryの集計SQLは保持区間とサービスアカウントで絞る() -> None:
     meta = {"started_at": "2026-01-01T00:00:00+00:00", "steps": plan.build_steps("ramp", [10], hold=100, ramp=20)}
     sql = bq.report_sql(meta, "p", "asia-northeast1", "users", "sa@example.com")
@@ -180,16 +198,19 @@ def test_BigQueryの集計SQLは保持区間とサービスアカウントで絞
 
 
 def test_比較表はCloudRunの設定差を知らせる() -> None:
-    def make(label: str, concurrency: int) -> dict[str, Any]:
+    def make(label: str, concurrency: int, deployed: str | None = "def5678") -> dict[str, Any]:
         steps = [_step(10)]
         return {
             "meta": {
                 "label": label, "backend": "bigquery", "started_at": "2026-01-01T00:00:00+00:00", "tool": "k6",
                 "profile": "ramp", "git_commit": "abc", "git_dirty": False,
-                "service": {"revision": "r1", "concurrency": concurrency},
+                "service": {"revision": "r1", "concurrency": concurrency, "git_commit": deployed},
             },
             "summary": {"steps": steps, "judgement": plan.judge(steps)},
         }
 
     assert "concurrency が揃っていません: 80 / 20" in compare.render([make("前", 80), make("後", 20)])
     assert "揃っていません" not in compare.render([make("前", 80), make("後", 80)])
+    assert "def5678" in compare.render([make("前", 80)])
+    # ラベルを付ける前にデプロイしたサービスは、手元のコミットだと分かるように出す
+    assert "手元: abc" in compare.render([make("前", 80, deployed=None)])

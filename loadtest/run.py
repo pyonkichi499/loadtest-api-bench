@@ -85,6 +85,9 @@ def extract_service_config(service: dict[str, Any]) -> dict[str, Any]:
     env = {e["name"]: e.get("value") for e in container.get("env", [])}
     limits = container.get("resources", {}).get("limits", {})
     return {
+        "url": service["status"].get("url"),
+        # deploy.sh が付けるラベル。どのコードがデプロイされているかを表す
+        "git_commit": service["metadata"].get("labels", {}).get("git-commit"),
         "revision": service["status"].get("latestReadyRevisionName"),
         "image": container.get("image"),
         "concurrency": template["spec"].get("containerConcurrency"),
@@ -235,7 +238,7 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     p = argparse.ArgumentParser(prog="uv run python -m loadtest.run", description="GET /users/{id} の負荷試験")
     p.add_argument("tool", choices=["k6", "locust"])
     p.add_argument("profile", choices=list(plan.load_profiles()))
-    p.add_argument("--base-url", default=env("BASE_URL"), help="Cloud Run の URL（環境変数 BASE_URL）")
+    p.add_argument("--base-url", default=env("BASE_URL"), help="API の URL（環境変数 BASE_URL）。省略すると --service から調べる")
     p.add_argument("--auth", choices=["none", "gcloud", "metadata"], default=env("LT_AUTH", "none"),
                    help="ID トークンの取り方（環境変数 LT_AUTH）。metadata は GCE 上で使う")
     p.add_argument("--impersonate", default=env("LT_IMPERSONATE_SA"),
@@ -259,11 +262,11 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     p.add_argument("--dry-run", action="store_true", help="計画と費用の見積もりだけを表示する")
     p.add_argument("--yes", action="store_true", help="実行前の確認を省く")
     args = p.parse_args(argv)
-    if not args.base_url:
-        p.error("--base-url か環境変数 BASE_URL を指定してください")
-    args.base_url = args.base_url.rstrip("/")
     if args.service is None:
         args.service = f"loadtest-api-{args.backend}"
+    if not args.base_url and not args.service:
+        p.error("--base-url（環境変数 BASE_URL）か --service のどちらかを指定してください")
+    args.base_url = args.base_url.rstrip("/") if args.base_url else None
     try:
         rates = [int(r) for r in args.steps.split(",")] if args.steps else None
         args.plan = plan.build_steps(args.profile, rates, args.hold, args.ramp)
@@ -279,7 +282,7 @@ def main(argv: list[str] | None = None) -> int:
     planned = plan.planned_requests(steps)
 
     print(f"{args.tool} / {args.profile}: {plan.load_profiles()[args.profile]['description']}")
-    print(f"  対象: {args.base_url}/users/{{id}}")
+    print(f"  対象: {args.base_url or f'Cloud Run の {args.service}'} の /users/{{id}}")
     print(f"  段: {' → '.join(str(s['rate']) for s in steps)} RPS、最長 {duration / 60:.1f} 分")
     print(f"  リクエスト: 最大 約 {planned:,} 件")
     if args.backend == "bigquery":
@@ -293,6 +296,12 @@ def main(argv: list[str] | None = None) -> int:
         raise SystemExit(f"{binary} が見つかりません（loadtest/README.md の準備を参照）")
     load_ids(args.ids)
     service = describe_service(args.service, args.region, args.project) if args.service else None
+    if service:
+        args.base_url = args.base_url or service["url"]
+        print(f"  URL: {args.base_url}")
+        print(f"  API: コミット {service['git_commit'] or '不明'}、リビジョン {service['revision']}、"
+              f"インスタンス {service['min_instances']}〜{service['max_instances']}、"
+              f"concurrency {service['concurrency']}")
     if warning := cache_warning(args.backend, service):
         print(f"  注意: {warning}")
     if not args.yes and input("実行しますか？ [y/N] ").strip().lower() != "y":
@@ -329,7 +338,7 @@ def main(argv: list[str] | None = None) -> int:
         "started_at": started.isoformat(),
         "steps": steps,
         "abort": {"error_rate": args.abort_error_rate, "p95_ms": args.abort_p95_ms},
-        # 手元のコミット。デプロイ済みのイメージと一致するとは限らないので service.revision も見る
+        # 手元（シナリオ側）のコミット。API のコミットは service.git_commit
         "git_commit": _git("rev-parse", "--short", "HEAD"),
         "git_dirty": bool(_git("status", "--porcelain")),
         "service": service,

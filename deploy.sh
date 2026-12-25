@@ -61,6 +61,12 @@ echo "  Run SA:   ${RUN_SERVICE_ACCOUNT}"
 echo "  Image:    ${IMAGE_NAME}:latest"
 echo "================================================"
 
+# どのコードをデプロイしたかを負荷試験の結果に残せるよう、ラベルに付ける
+GIT_COMMIT="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
+if [[ -n "$(git status --porcelain 2>/dev/null)" ]]; then
+    GIT_COMMIT="${GIT_COMMIT}-dirty"
+fi
+
 # ---------------------
 # Docker イメージのビルドとプッシュ
 # ---------------------
@@ -131,6 +137,7 @@ gcloud run deploy "${SERVICE_NAME}" \
     --concurrency 80 \
     --timeout 60 \
     --set-env-vars "${ENV_VARS}" \
+    --update-labels "git-commit=${GIT_COMMIT}" \
     ${EXTRA_FLAGS[@]+"${EXTRA_FLAGS[@]}"}
 
 # ---------------------

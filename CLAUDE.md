@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-Load testing API backend built with FastAPI. Compares Cloud SQL / Spanner / BigQuery response characteristics on Cloud Run using Locust.
+Load testing API backend built with FastAPI. Compares Cloud SQL / Spanner / BigQuery response characteristics on Cloud Run using k6 and Locust.
 
 ## Key Decisions (Already Finalized)
 
@@ -21,6 +21,16 @@ These decisions have been made and MUST be followed:
 9. **DB operations**: Read-only (no writes)
 10. **Seed data**: ~100,000 records
 11. **Repository**: `loadtest-api-bench` (public on GitHub)
+
+## Do Not Run Without Explicit Instruction
+
+The user runs these themselves. Do not run them unless the user explicitly asks for that specific run in the current conversation. Preparing code, showing the command, and `--dry-run` are fine.
+
+- **Load generation** against any deployed service or real DB: `loadtest.run`, `k6`, `locust`, `oha`, `vegeta`, or loops of requests
+- **Deploys and cloud changes**: `./deploy.sh`, and any `gcloud` / `bq` command that creates, updates, or deletes resources, IAM, or data (including `scripts/seed.py` against a real DB)
+- **Billed BigQuery queries**: `loadtest.bq ids`, `loadtest.bq report`, `bq query` without `--dry_run`
+
+Read-only commands (`gcloud ... describe` / `list`, `bq show`, `loadtest.bq check`) and load against a local server (SQLite) are allowed.
 
 ## Project Structure
 

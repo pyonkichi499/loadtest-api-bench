@@ -1,5 +1,7 @@
 # Cloud Run デプロイ・負荷試験方針（BigQuery 版）
 
+> **これは初期の検討メモです。** 今の試験は `GET /users/{id}` だけを対象にしており、実行手順は [loadtest/README.md](../loadtest/README.md)、DB の比較方針は [BACKEND_COMPARISON.md](BACKEND_COMPARISON.md) が最新です。食い違う場合はそちらを優先します。
+
 BigQuery に 10 万件のシードデータを投入した状態から、Cloud Run へのデプロイ・疎通確認・負荷試験ツール（Locust + 別ツール）による検証までを進めるための作業方針ドキュメントです。
 
 ---

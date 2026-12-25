@@ -23,7 +23,7 @@ def load(path: Path) -> dict[str, Any]:
 
 def render(runs: list[dict[str, Any]]) -> str:
     lines = [
-        "| # | ラベル | DB | 開始 (UTC) | ツール / 種類 | コミット | リビジョン | 捌けた RPS |",
+        "| # | ラベル | DB | 開始 (UTC) | ツール / 種類 | APIのコミット | リビジョン | 捌けた RPS |",
         "|---:|---|---|---|---|---|---|---:|",
     ]
     for i, r in enumerate(runs, 1):
@@ -31,7 +31,8 @@ def render(runs: list[dict[str, Any]]) -> str:
         sustained = "-" if j["sustained_rps"] is None else str(j["sustained_rps"])
         if j["limit_step"] is None:
             sustained += " 以上"
-        commit = m["git_commit"] + ("+変更あり" if m["git_dirty"] else "")
+        local = m["git_commit"] + ("+変更あり" if m["git_dirty"] else "")
+        commit = (m["service"] or {}).get("git_commit") or f"不明（手元: {local}）"
         lines.append(
             f"| {i} | {m['label'] or '-'} | {m['backend']} | {m['started_at'][:16]} | {m['tool']} / {m['profile']} "
             f"| {commit} | {(m['service'] or {}).get('revision') or '-'} | {sustained} |"

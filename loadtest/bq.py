@@ -109,6 +109,15 @@ GROUP BY rate
 ORDER BY rate"""
 
 
+def measured_seconds(meta: dict[str, Any], result: Path) -> dict[str, float]:
+    """段ごとの計測秒数。自動停止した段は、予定ではなく実際に流した秒数にする。"""
+    path = result / "summary.json"
+    if path.exists():
+        steps = json.loads(path.read_text(encoding="utf-8"))["steps"]
+        return {str(s["target_rps"]): s["measured_s"] for s in steps}
+    return {str(s["rate"]): s["end"] - s["hold_start"] for s in meta["steps"]}
+
+
 def report(a: argparse.Namespace) -> None:
     meta = json.loads((a.result / "meta.json").read_text(encoding="utf-8"))
     user = a.user or (meta.get("service") or {}).get("service_account")
@@ -123,13 +132,14 @@ def report(a: argparse.Namespace) -> None:
         a.project, location, "query", "--use_legacy_sql=false", "--format=json", "--max_rows=1000", sql
     ))
     (a.result / "bq.json").write_text(json.dumps(rows, ensure_ascii=False, indent=2), encoding="utf-8")
-    durations = {str(s["rate"]): s["end"] - s["hold_start"] for s in meta["steps"]}
+    seconds = measured_seconds(meta, a.result)
     print("| 目標RPS | ジョブ/秒 | キャッシュヒット | エラー | 待ち p50/p95 ms | 実行 p50/p95 ms | 平均slot ms | 課金GiB |")
     print("|---:|---:|---:|---|---:|---:|---:|---:|")
     for r in rows:
-        jobs = int(r["jobs"])
+        measured = seconds[str(r["rate"])]
+        rate_per_s = int(r["jobs"]) / measured if measured else 0
         print(
-            f"| {r['rate']} | {jobs / durations[str(r['rate'])]:.1f} | {r['cache_hits']} "
+            f"| {r['rate']} | {rate_per_s:.1f} | {r['cache_hits']} "
             f"| {r['errors']} {r['error_reasons'] or ''} | {r['wait_p50_ms']}/{r['wait_p95_ms']} "
             f"| {r['run_p50_ms']}/{r['run_p95_ms']} | {r['avg_slot_ms']} | {r['billed_gib']} |"
         )
