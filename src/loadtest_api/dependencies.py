@@ -16,6 +16,7 @@ def _create_accessor(
     spanner_database: str = "",
     bigquery_project: str = "",
     bigquery_dataset: str = "",
+    bigquery_use_query_cache: bool = False,
     pool_size: int = 5,
     max_overflow: int = 10,
     pool_timeout: int = 30,
@@ -44,6 +45,7 @@ def _create_accessor(
             return BigQueryAccessor(
                 project=bigquery_project,
                 dataset=bigquery_dataset,
+                use_query_cache=bigquery_use_query_cache,
             )
         case _:
             raise ValueError(f"Unsupported db_type: {db_type}. Valid: sqlite, cloud_sql, spanner, bigquery")
@@ -65,6 +67,7 @@ def get_db_accessor(settings: Settings = Depends(get_settings)) -> DBAccessor:
         spanner_database=settings.spanner_database,
         bigquery_project=settings.bigquery_project,
         bigquery_dataset=settings.bigquery_dataset,
+        bigquery_use_query_cache=settings.bigquery_use_query_cache,
         pool_size=settings.pool_size,
         max_overflow=settings.max_overflow,
         pool_timeout=settings.pool_timeout,

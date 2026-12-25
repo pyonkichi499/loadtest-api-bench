@@ -123,11 +123,6 @@ def test_Locustの結果を段ごとに読み取れる() -> None:
 
 
 # --- ID・トークン・設定 ---
-def test_24時間以内にIDを一巡する場合だけ警告する() -> None:
-    assert run.reuse_warning([[0, 4000]], 1000, 5000) is None
-    assert run.reuse_warning([[0, 4000]], 1001, 5000)
-
-
 def test_UUID以外を含むIDファイルは拒否する(tmp_path: Path) -> None:
     path = tmp_path / "ids.txt"
     path.write_text("id\n00000000-0000-4000-8000-000000000000\n")
@@ -140,7 +135,7 @@ def test_IDトークンの残り時間を読める() -> None:
     assert run.token_seconds_left(f"h.{payload}.s", 1000) == 600
 
 
-def test_CloudRunの設定から環境変数を記録しない() -> None:
+def test_CloudRunの設定からキャッシュ設定以外の環境変数を記録しない() -> None:
     service = {
         "metadata": {"annotations": {}},
         "status": {"latestReadyRevisionName": "api-00002"},
@@ -150,14 +145,28 @@ def test_CloudRunの設定から環境変数を記録しない() -> None:
                 "containerConcurrency": 80, "timeoutSeconds": 60, "serviceAccountName": "sa@example.com",
                 "containers": [{
                     "image": "img", "resources": {"limits": {"cpu": "1", "memory": "512Mi"}},
-                    "env": [{"name": "SECRET", "value": "hidden"}],
+                    "env": [
+                        {"name": "SECRET", "value": "hidden"},
+                        {"name": "APP_BIGQUERY_USE_QUERY_CACHE", "value": "false"},
+                    ],
                 }],
             },
         }},
     }
     config = run.extract_service_config(service)
     assert (config["revision"], config["max_instances"], config["min_instances"]) == ("api-00002", "10", "0")
+    assert config["bigquery_query_cache"] == "false"
     assert "hidden" not in json.dumps(config)
+
+
+@pytest.mark.parametrize(("value", "warned"), [("false", False), ("true", True), (None, True)])
+def test_BigQueryのキャッシュが切れていなければ警告する(value: str | None, warned: bool) -> None:
+    assert bool(run.cache_warning("bigquery", {"bigquery_query_cache": value})) is warned
+
+
+def test_BigQuery以外や設定を記録しない実行ではキャッシュを警告しない() -> None:
+    assert run.cache_warning("cloud-sql", {"bigquery_query_cache": None}) is None
+    assert run.cache_warning("bigquery", None) is None
 
 
 # --- BigQuery・比較 ---

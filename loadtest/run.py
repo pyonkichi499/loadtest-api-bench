@@ -29,8 +29,6 @@ from loadtest import plan
 
 RESULTS_DIR = plan.ROOT / "results"
 DEFAULT_IDS = plan.ROOT / "data" / "ids.txt"
-ID_STATE = RESULTS_DIR / ".ids_state.json"
-DAY = 24 * 3600
 METADATA_URL = "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/identity"
 
 
@@ -84,6 +82,7 @@ def extract_service_config(service: dict[str, Any]) -> dict[str, Any]:
     template = service["spec"]["template"]
     ann = {**service["metadata"].get("annotations", {}), **template["metadata"].get("annotations", {})}
     container = template["spec"]["containers"][0]
+    env = {e["name"]: e.get("value") for e in container.get("env", [])}
     limits = container.get("resources", {}).get("limits", {})
     return {
         "revision": service["status"].get("latestReadyRevisionName"),
@@ -95,6 +94,8 @@ def extract_service_config(service: dict[str, Any]) -> dict[str, Any]:
         "min_instances": ann.get("autoscaling.knative.dev/minScale", ann.get("run.googleapis.com/minScale", "0")),
         "max_instances": ann.get("autoscaling.knative.dev/maxScale", ann.get("run.googleapis.com/maxScale")),
         "cpu_throttling": ann.get("run.googleapis.com/cpu-throttling", "true"),
+        # 環境変数には秘密の値もあり得るので、結果に効くこの 1 つだけを記録する
+        "bigquery_query_cache": env.get("APP_BIGQUERY_USE_QUERY_CACHE"),
         "service_account": template["spec"].get("serviceAccountName"),
     }
 
@@ -113,7 +114,17 @@ def describe_service(name: str, region: str, project: str | None) -> dict[str, A
     return extract_service_config(json.loads(out))
 
 
-# ---------------------------------------------------------------- ID の使い回し防止
+# ---------------------------------------------------------------- 実行前の確認
+def cache_warning(backend: str, service: dict[str, Any] | None) -> str | None:
+    """ID は重複ありで選ぶので、BigQuery の結果キャッシュが有効だと実際より速く見える。"""
+    if backend != "bigquery" or service is None or service["bigquery_query_cache"] == "false":
+        return None
+    return (
+        "デプロイ済みの API で BigQuery のクエリキャッシュが切れていないか、確認できません。"
+        "APP_BIGQUERY_USE_QUERY_CACHE=false で再デプロイしてください"
+    )
+
+
 def load_ids(path: Path) -> list[str]:
     if not path.exists():
         raise SystemExit(f"ID ファイルがありません: {path}（python3 -m loadtest.bq ids で作成）")
@@ -122,24 +133,6 @@ def load_ids(path: Path) -> list[str]:
     if not ids or not all(uuid_re.fullmatch(i) for i in ids):
         raise SystemExit(f"ID ファイルに小文字の UUID 以外の行があるか、空です: {path}")
     return ids
-
-
-def load_id_state(now: float) -> dict[str, Any]:
-    if not ID_STATE.exists():
-        return {"offset": 0, "history": []}
-    state = json.loads(ID_STATE.read_text(encoding="utf-8"))
-    state["history"] = [h for h in state["history"] if now - h[0] < DAY]
-    return state
-
-
-def reuse_warning(history: list[list[float]], planned: int, n_ids: int) -> str | None:
-    used = sum(int(h[1]) for h in history)
-    if used + planned <= n_ids:
-        return None
-    return (
-        f"直近 24 時間の {used:,} 件と今回の最大 {planned:,} 件で、ID {n_ids:,} 個を一巡します。"
-        "クエリキャッシュに当たって速く見えることがあります"
-    )
 
 
 # ---------------------------------------------------------------- 結果の読み取り
@@ -298,16 +291,14 @@ def main(argv: list[str] | None = None) -> int:
     binary = "k6" if args.tool == "k6" else "uv"
     if not shutil.which(binary):
         raise SystemExit(f"{binary} が見つかりません（loadtest/README.md の準備を参照）")
-    ids = load_ids(args.ids)
-    now = time.time()
-    state = load_id_state(now)
-    if args.backend == "bigquery" and (warning := reuse_warning(state["history"], planned, len(ids))):
+    load_ids(args.ids)
+    service = describe_service(args.service, args.region, args.project) if args.service else None
+    if warning := cache_warning(args.backend, service):
         print(f"  注意: {warning}")
     if not args.yes and input("実行しますか？ [y/N] ").strip().lower() != "y":
         print("中止しました")
         return 1
 
-    service = describe_service(args.service, args.region, args.project) if args.service else None
     token = fetch_token(args.auth, args.base_url, args.impersonate)
     if token and token_seconds_left(token, time.time()) < duration + 120:
         raise SystemExit("ID トークンの残り時間が試験時間より短いです。取り直すか、試験を短く分けてください")
@@ -323,7 +314,6 @@ def main(argv: list[str] | None = None) -> int:
         "LT_BASE_URL": args.base_url,
         "LT_PLAN": json.dumps(steps),
         "LT_IDS_FILE": str(args.ids.resolve()),
-        "LT_ID_OFFSET": str(state["offset"] % len(ids)),
         "LT_ABORT_ERROR_RATE": str(args.abort_error_rate),
         "LT_ABORT_P95_MS": str(args.abort_p95_ms),
         "LT_MAX_VUS": str(args.max_vus or max(50, steps[-1]["rate"] * 10)),
@@ -371,12 +361,6 @@ def main(argv: list[str] | None = None) -> int:
             summary = parse_locust(
                 _read_csv(out / "locust_stats.csv"), _read_csv(out / "locust_failures.csv"), raw, steps
             )
-
-    # 送った件数だけ ID の位置を進め、次の実行で同じ ID から始まらないようにする
-    used = summary["total_requests"] if summary else planned
-    state["offset"] = (state["offset"] + used) % len(ids)
-    state["history"].append([now, used])
-    ID_STATE.write_text(json.dumps(state), encoding="utf-8")
 
     if summary is None:
         print(f"結果を取得できませんでした（終了コード {code}）: {out}", file=sys.stderr)

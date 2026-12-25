@@ -7,7 +7,6 @@ import { Counter, Rate, Trend } from 'k6/metrics';
 
 const BASE_URL = __ENV.LT_BASE_URL;
 const STEPS = JSON.parse(__ENV.LT_PLAN);
-const OFFSET = Number(__ENV.LT_ID_OFFSET || 0);
 const ABORT_ERROR_RATE = Number(__ENV.LT_ABORT_ERROR_RATE);
 const ABORT_P95_MS = Number(__ENV.LT_ABORT_P95_MS);
 const MAX_VUS = Number(__ENV.LT_MAX_VUS);
@@ -71,7 +70,8 @@ function currentTags() {
 }
 
 export default function () {
-  const id = ids[(OFFSET + exec.scenario.iterationInTest) % ids.length];
+  // 一覧から均等に選ぶ。BigQuery の結果キャッシュは API 側で切るので、重複してよい
+  const id = ids[Math.floor(Math.random() * ids.length)];
   const tags = currentTags();
   const res = http.get(`${BASE_URL}/users/${id}`, {
     headers,

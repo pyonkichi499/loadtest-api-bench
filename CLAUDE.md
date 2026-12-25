@@ -68,6 +68,7 @@ loadtest-api-bench/
 │   ├── test_api_contract.py    # schemathesis contract tests
 │   ├── test_openapi_spec.py    # api.yaml vs implementation OpenAPI diff
 │   ├── test_config.py          # Settings validation tests
+│   ├── test_bigquery_accessor.py  # BigQuery connection settings tests
 │   ├── test_lifespan.py        # Engine disposal tests
 │   ├── test_loadtest.py        # Load test tooling unit tests (no load is generated)
 │   └── test_smoke.py           # Real uvicorn smoke tests (marker: smoke)

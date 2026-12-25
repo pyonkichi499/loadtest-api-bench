@@ -54,7 +54,7 @@ def check(a: argparse.Namespace) -> None:
 
 def ids(a: argparse.Namespace) -> None:
     table = f"{a.project}.{a.dataset}.{a.table}"
-    # ハッシュ順にして、並びを毎回同じにしつつ保存順との偏りをなくす
+    # 件数が表より少ないときに偏らないよう、ハッシュ順で選ぶ（毎回同じ ID になる）
     out = bq(
         a.project, a.location, "query", "--use_legacy_sql=false", "--format=csv", f"--max_rows={a.count}",
         f"SELECT id FROM `{table}` ORDER BY FARM_FINGERPRINT(id) LIMIT {a.count}",

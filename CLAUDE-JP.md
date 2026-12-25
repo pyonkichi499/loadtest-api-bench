@@ -68,6 +68,7 @@ loadtest-api-bench/
 │   ├── test_api_contract.py    # schemathesis 契約テスト
 │   ├── test_openapi_spec.py    # api.yaml と実装 OpenAPI の差分テスト
 │   ├── test_config.py          # 設定バリデーションのテスト
+│   ├── test_bigquery_accessor.py  # BigQuery 接続設定のテスト
 │   ├── test_lifespan.py        # Engine 破棄のテスト
 │   ├── test_loadtest.py        # 負荷試験ツールの単体テスト（負荷はかけない）
 │   └── test_smoke.py           # uvicorn 実起動のスモークテスト (marker: smoke)

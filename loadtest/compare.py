@@ -10,7 +10,8 @@ from typing import Any
 
 from loadtest.plan import format_ms
 
-_CONFIG_KEYS = ("concurrency", "min_instances", "max_instances", "cpu", "memory", "cpu_throttling", "timeout_s")
+_CONFIG_KEYS = ("concurrency", "min_instances", "max_instances", "cpu", "memory", "cpu_throttling", "timeout_s",
+                "bigquery_query_cache")
 
 
 def load(path: Path) -> dict[str, Any]:

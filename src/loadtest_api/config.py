@@ -25,6 +25,8 @@ class Settings(BaseSettings):
     spanner_database: str = ""
     bigquery_project: str = ""
     bigquery_dataset: str = ""
+    # 負荷試験では毎回クエリを実行させたいので、既定で結果キャッシュを使わない
+    bigquery_use_query_cache: bool = False
     log_format: LOG_FORMAT = "text"
 
     # コネクションプール設定 (Cloud SQL 用)

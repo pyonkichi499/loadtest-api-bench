@@ -122,7 +122,9 @@ python3 -m loadtest.bq ids     # 実在する ID を loadtest/data/ids.txt に�
 - `schemas/bigquery/users.sql` にはクラスタリングの指定がなく、1 クエリごとに表全体を読みます。10 万行なら約 10 MB なので、クラスタリングしても費用は最低課金の 10 MB からほぼ変わりません。行数を増やすときは `CLUSTER BY id` が必要です。
 - `check` が 10 MB より大きい値を出したら、`run.py` に `--mb-per-query` で渡すと見積もりが合います。
 
-**クエリキャッシュ**: 同じ ID を 24 時間以内に投げると、キャッシュに当たって実際より速く見えます。`run.py` は前回の続きの ID から投げ、24 時間以内に一巡しそうなら警告します（記録は `loadtest/results/` にあるので、別のマシンの分は数えません）。実際に当たった数は `loadtest.bq report` で分かります。
+**ID の選び方**: `ids.txt` から毎回ランダムに 1 件選びます。表全体から均等に選ぶことが大事で、同じ ID が重複しても構いません（Locust のワーカーや k6 を複数にしても、調整は不要です）。
+
+**クエリキャッシュ**: 重複してよいのは、API が BigQuery の結果キャッシュを使わない設定（`APP_BIGQUERY_USE_QUERY_CACHE=false`、既定）だからです。`deploy.sh` がこの値を設定し、`run.py` はデプロイ済みの設定を確認して、切れていなければ警告します。この設定が入る前にデプロイしたサービスは、**一度再デプロイが必要**です。実際に当たった数は `loadtest.bq report` で分かります。
 
 ### 5. Cloud Run の設定をそろえる
 
@@ -239,7 +241,7 @@ python3 -m loadtest.bq report loadtest/results/<結果>
 
 ## 手早い確認（oha / Vegeta）
 
-結果の保存・自動停止・費用の確認がないので、低いレートと短い時間で使ってください。下の例は 5 RPS × 30 秒 = 150 件です。毎回同じ ID を使うと、キャッシュに当たります。
+結果の保存・自動停止・費用の確認がないので、低いレートと短い時間で使ってください。下の例は 5 RPS × 30 秒 = 150 件です。
 
 ```bash
 shuf -n 1000 loadtest/data/ids.txt | sed "s|^|${BASE_URL}/users/|" > /tmp/urls.txt

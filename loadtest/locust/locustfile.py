@@ -5,7 +5,6 @@ Locust は closed model なので、1 ユーザーを低いレートに固定し
 応答が 1 / PER_USER_RPS 秒を超えると送信 RPS が落ちる（結果の「送信RPS」で分かる）。
 """
 
-import itertools
 import json
 import math
 import os
@@ -21,7 +20,6 @@ ABORT_ERROR_RATE = float(os.environ["LT_ABORT_ERROR_RATE"])
 ABORT_P95_MS = float(os.environ["LT_ABORT_P95_MS"])
 PER_USER_RPS = 0.2
 
-_positions = itertools.count(int(os.environ.get("LT_ID_OFFSET", "0")))
 _state = {"start": 0.0, "abort_reason": None}
 
 
@@ -65,7 +63,8 @@ class GetUser(FastHttpUser):
 
     @task
     def get_user(self) -> None:
-        user_id = IDS[next(_positions) % len(IDS)]
+        # 一覧から均等に選ぶ。BigQuery の結果キャッシュは API 側で切るので、重複してよい
+        user_id = random.choice(IDS)
         name = _stat_name(time.monotonic() - _state["start"])
         with self.client.get(
             f"/users/{user_id}", name=name, headers=self.auth, catch_response=True
