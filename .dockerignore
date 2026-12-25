@@ -35,6 +35,11 @@ devlog/
 
 # Scripts
 scripts/
+loadtest/
+
+# Temporary
+tmp/
+.tmp/
 
 # Docker
 .dockerignore
