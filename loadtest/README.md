@@ -38,10 +38,18 @@
 
 #### 手元の PC の場合
 
-[k6](https://grafana.com/docs/k6/latest/set-up/install-k6/)、uv、gcloud CLI（`bq` を含む）を入れ、`gcloud auth login` を済ませます。Mac なら k6 は `brew install k6` で入ります。
+[k6](https://grafana.com/docs/k6/latest/set-up/install-k6/)、uv、gcloud CLI（`bq` を含む）を入れ、`gcloud auth login` を済ませます。WSL2（Ubuntu）では、すべて WSL 側に入れます。k6 は次で入ります（Mac は `brew install k6`）。
+
+```bash
+curl -fsSL https://dl.k6.io/key.gpg | sudo gpg --dearmor -o /usr/share/keyrings/k6-archive-keyring.gpg
+echo "deb [signed-by=/usr/share/keyrings/k6-archive-keyring.gpg] https://dl.k6.io/deb stable main" \
+  | sudo tee /etc/apt/sources.list.d/k6.list
+sudo apt-get update && sudo apt-get install -y k6
+```
 
 - 修正前後を比べるときは、同じ PC・同じ回線から流してください。
-- 試験中に PC をスリープさせないでください（Mac なら `caffeinate -i` をコマンドの前に付ける）。
+- 試験中に PC をスリープさせないでください（WSL2 では Windows 側の電源設定で止める）。
+- WSL2 は、スリープからの復帰後に時計がずれることがあります。`loadtest.bq report` は手元の時刻でジョブを探すので、ずれていたら試験の前に `sudo hwclock -s` か `wsl --shutdown` で直してください。
 
 #### GCE の場合
 
