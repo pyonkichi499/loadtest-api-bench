@@ -188,13 +188,15 @@ def test_途中停止した段は実際に流した秒数でジョブ数を割�
     assert bq.measured_seconds(meta, tmp_path) == {"10": 100.0, "20": 40.0}
 
 
-def test_BigQueryの集計SQLは保持区間とサービスアカウントで絞る() -> None:
+def test_BigQueryの集計SQLは保持区間と対象テーブルとサービスアカウントで絞る() -> None:
     meta = {"started_at": "2026-01-01T00:00:00+00:00", "steps": plan.build_steps("ramp", [10], hold=100, ramp=20)}
-    sql = bq.report_sql(meta, "p", "asia-northeast1", "users", "sa@example.com")
+    sql = bq.report_sql(meta, "p", "ds", "asia-northeast1", "users", "sa@example.com")
     assert "TIMESTAMP '2026-01-01T00:00:20+00:00' AS t0" in sql
     assert "TIMESTAMP '2026-01-01T00:02:00+00:00' AS t1" in sql
     assert "`region-asia-northeast1`" in sql
     assert "user_email = 'sa@example.com'" in sql
+    # 別のデータセットにある同名テーブルのジョブを混ぜない
+    assert "(t.project_id, t.dataset_id, t.table_id) = ('p', 'ds', 'users')" in sql
 
 
 def test_比較表はCloudRunの設定差を知らせる() -> None:

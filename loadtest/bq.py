@@ -67,7 +67,9 @@ def ids(a: argparse.Namespace) -> None:
     print(f"{len(found):,} 件を書き出しました: {a.out}")
 
 
-def report_sql(meta: dict[str, Any], project: str, location: str, table: str, user: str | None) -> str:
+def report_sql(
+    meta: dict[str, Any], project: str, dataset: str, location: str, table: str, user: str | None
+) -> str:
     start = datetime.fromisoformat(meta["started_at"])
 
     def ts(seconds: float) -> str:
@@ -89,7 +91,10 @@ jobs AS (
   FROM `{project}`.`region-{location.lower()}`.INFORMATION_SCHEMA.JOBS_BY_PROJECT
   WHERE creation_time BETWEEN {ts(0)} AND {ts(meta['steps'][-1]['end'] + 120)}
     AND job_type = 'QUERY'
-    AND EXISTS (SELECT 1 FROM UNNEST(referenced_tables) AS t WHERE t.table_id = '{table}'){user_filter}
+    AND EXISTS (
+      SELECT 1 FROM UNNEST(referenced_tables) AS t
+      WHERE (t.project_id, t.dataset_id, t.table_id) = ('{project}', '{dataset}', '{table}')
+    ){user_filter}
 )
 SELECT
   rate,
@@ -124,7 +129,7 @@ def report(a: argparse.Namespace) -> None:
     location = a.location or json.loads(
         bq(a.project, None, "show", "--format=json", f"{a.project}:{a.dataset}.{a.table}")
     )["location"]
-    sql = report_sql(meta, a.project, location, a.table, user)
+    sql = report_sql(meta, a.project, a.dataset, location, a.table, user)
     if a.print_sql:
         print(sql)
         return
